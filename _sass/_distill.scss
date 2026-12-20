@@ -2,6 +2,15 @@
  * Style overrides for distill blog posts.
  ******************************************************************************/
 
+.distill {
+  d-title h1, d-article { overflow-wrap: anywhere; }
+  d-article img { max-width: 100%; height: auto; }
+  d-article mjx-container[display="true"] {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
 d-byline {
   border-top-color: var(--global-divider-color) !important;
 }
