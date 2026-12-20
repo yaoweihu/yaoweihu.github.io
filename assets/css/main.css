@@ -190,7 +190,8 @@ blockquote {
 }
 
 .profile {
-  width: 100%;
+  width: 34%;
+  max-width: 145px;
 }
 .profile .address {
   margin-bottom: 5px;
@@ -210,9 +211,15 @@ blockquote {
   margin-right: 1rem;
 }
 
+@media (max-width: 575px) {
+  .profile + .clearfix .post-header p {
+    margin-bottom: 0.5rem;
+  }
+}
 @media (min-width: 576px) {
   .profile {
     width: 23%;
+    max-width: none;
     padding-right: 10px;
   }
   .profile .address p {
@@ -338,7 +345,20 @@ blockquote {
   text-align: left;
 }
 .social .contact-icons {
-  font-size: 3rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  font-size: 2.75rem;
+  margin-bottom: 0.5rem;
+}
+@media (max-width: 575px) {
+  .social .contact-icons {
+    clear: both;
+    justify-content: center;
+    font-size: 2.125rem;
+    margin-bottom: 1rem;
+  }
 }
 .social .contact-icons a i::before {
   color: var(--global-text-color);
@@ -349,6 +369,23 @@ blockquote {
 }
 .social .contact-note {
   font-size: 0.8rem;
+}
+
+.post .table-responsive > table.table-borderless th {
+  white-space: nowrap;
+  padding-right: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 575px) {
+  .post .table-responsive > table.table-borderless th, .post .table-responsive > table.table-borderless td {
+    display: block;
+  }
+  .post .table-responsive > table.table-borderless th {
+    padding-bottom: 0;
+  }
+  .post .table-responsive > table.table-borderless td {
+    padding-top: 0.15rem;
+  }
 }
 
 footer.fixed-bottom {
@@ -379,6 +416,29 @@ footer.sticky-bottom {
 .cv {
   margin-bottom: 40px;
 }
+.cv .cv-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.cv .cv-entry .institution {
+  font-size: 0.95rem;
+}
+.cv .cv-entry .items {
+  padding-left: 1.25rem;
+}
+.cv .cv-entry .badge {
+  min-width: 75px;
+}
+@media (min-width: 576px) {
+  .cv .cv-entry {
+    flex-direction: row;
+    gap: 1.25rem;
+  }
+  .cv .cv-entry .cv-date {
+    flex: 0 0 7rem;
+  }
+}
 .cv .card {
   background-color: var(--global-card-bg-color);
   border: 1px solid var(--global-divider-color);
@@ -387,9 +447,26 @@ footer.sticky-bottom {
   background-color: inherit;
   border-color: var(--global-divider-color);
 }
+@media (max-width: 575px) {
+  .cv .card .list-group-item {
+    padding-inline: 0;
+  }
+  .cv .card .list-group-item .subitems {
+    padding-left: 1.25rem;
+  }
+}
 .cv .card .list-group-item .badge {
   color: var(--global-card-bg-color) !important;
   background-color: var(--global-theme-color) !important;
+}
+
+.repo, .repo-trophies {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.repo img, .repo-trophies img {
+  max-width: 100%;
+  margin: 0 auto;
 }
 
 @media (min-width: 768px) {
@@ -412,7 +489,15 @@ footer.sticky-bottom {
 }
 .header-bar h1 {
   color: var(--global-theme-color);
-  font-size: 5rem;
+  font-size: clamp(2rem, 7vw, 3.125rem);
+}
+.header-bar h2 {
+  font-size: clamp(1.25rem, 4vw, 1.5625rem);
+}
+@media (max-width: 575px) {
+  .header-bar {
+    padding: 0.5rem 0 1rem;
+  }
 }
 
 .tag-list {
@@ -431,18 +516,40 @@ footer.sticky-bottom {
   padding: 1rem 0.5rem;
   color: var(--global-text-color-light);
 }
+@media (max-width: 575px) {
+  .tag-list {
+    padding: 0.5rem 0;
+  }
+  .tag-list ul li {
+    padding: 0.4rem;
+  }
+  .tag-list ul p {
+    display: none;
+  }
+}
 
+.post-title {
+  overflow-wrap: anywhere;
+}
 .post-title mjx-container[jax=CHTML][display=true] {
   display: unset;
 }
 .post-title {
   font-size: 2.2em;
 }
+@media (max-width: 575px) {
+  .post-title {
+    font-size: 1.85rem;
+  }
+}
 
 .post-list {
   margin: 0;
   margin-bottom: 40px;
   padding: 0;
+}
+.post-list .post-title {
+  font-size: clamp(1.5rem, 5vw, 1.875rem);
 }
 .post-list li {
   border-bottom: 1px solid var(--global-divider-color);
@@ -510,11 +617,26 @@ footer.sticky-bottom {
 }
 .projects .grid-sizer,
 .projects .grid-item {
-  width: 250px;
+  width: 100%;
+}
+@media (min-width: 576px) {
+  .projects .grid-sizer,
+  .projects .grid-item {
+    width: calc((100% - 10px) / 2);
+  }
+}
+@media (min-width: 800px) {
+  .projects .grid-sizer,
+  .projects .grid-item {
+    width: calc((100% - 20px) / 3);
+  }
+}
+.projects .grid-sizer,
+.projects .grid-item {
   margin-bottom: 10px;
 }
 .projects h2.category {
-  color: var(--global-divider-color);
+  color: var(--global-text-color);
   border-bottom: 1px solid var(--global-divider-color);
   padding-top: 0.5rem;
   margin-top: 2rem;
@@ -539,12 +661,12 @@ footer.sticky-bottom {
   font-size: 1.5rem;
 }
 .publications h2.year {
-  color: var(--global-divider-color);
+  color: var(--global-text-color);
   border-top: 1px solid var(--global-divider-color);
   padding-top: 1rem;
-  margin-top: 2rem;
-  margin-bottom: -2rem;
-  text-align: right;
+  margin-top: 1.5rem;
+  margin-bottom: 0.75rem;
+  font-size: 1.5rem;
 }
 .publications ol.bibliography {
   list-style: none;
@@ -560,7 +682,7 @@ footer.sticky-bottom {
   max-width: 200px;
 }
 .publications ol.bibliography li .abbr {
-  height: 2rem;
+  height: auto;
   margin-bottom: 0.5rem;
 }
 .publications ol.bibliography li .abbr abbr {
@@ -568,6 +690,11 @@ footer.sticky-bottom {
   background-color: var(--global-theme-color);
   padding-left: 1rem;
   padding-right: 1rem;
+}
+@media (min-width: 576px) and (max-width: 767px) {
+  .publications ol.bibliography li .abbr abbr {
+    padding-inline: 0.4rem;
+  }
 }
 .publications ol.bibliography li .abbr abbr a {
   color: white;
@@ -581,6 +708,7 @@ footer.sticky-bottom {
 }
 .publications ol.bibliography li .title {
   font-weight: bolder;
+  overflow-wrap: anywhere;
 }
 .publications ol.bibliography li .author a {
   border-bottom: 1px dashed var(--global-theme-color);
@@ -714,6 +842,17 @@ html.transition *:after {
 .post .post-tags a:hover {
   color: var(--global-theme-color);
 }
+.post .post-content {
+  overflow-wrap: anywhere;
+}
+.post .post-content img {
+  max-width: 100%;
+  height: auto;
+}
+.post .post-content table {
+  display: block;
+  overflow-x: auto;
+}
 .post .post-content blockquote {
   border-left: 5px solid var(--global-theme-color);
   padding: 8px;
@@ -826,6 +965,18 @@ nav[data-toggle=toc] .nav-link.active:hover {
 /*******************************************************************************
  * Style overrides for distill blog posts.
  ******************************************************************************/
+.distill d-title h1, .distill d-article {
+  overflow-wrap: anywhere;
+}
+.distill d-article img {
+  max-width: 100%;
+  height: auto;
+}
+.distill d-article mjx-container[display=true] {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 d-byline {
   border-top-color: var(--global-divider-color) !important;
 }
