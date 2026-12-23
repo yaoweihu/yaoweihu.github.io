@@ -9,3 +9,7 @@ _site
 Gemfile.lock
 vendor
 /_preview/
+/_viewer/.wrangler/
+/_viewer/.dev.vars*
+/_viewer/.env*
+/_viewer/wrangler.deploy.json

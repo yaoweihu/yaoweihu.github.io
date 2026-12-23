@@ -1,0 +1,12 @@
+{
+  "name": "yaoweihu-viewer",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "triggers": { "crons": ["0 5,6 * * *"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "yaoweihu-viewer", "database_id": "local" }
+  ]
+}

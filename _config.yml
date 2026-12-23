@@ -109,6 +109,7 @@ contact_note:
 # -----------------------------------------------------------------------------
 
 google_analytics: G-1PPG4N54FM  # your Google Analytics measurement ID (format: G-XXXXXXXXXX)
+viewer_api: "https://yaoweihu-viewer.yaoweihu.workers.dev" # Public Worker origin, filled in by node _viewer/deploy.mjs
 panelbear_analytics:  # panelbear analytics site ID (format: XXXXXXXXX)
 
 google_site_verification:  # your google-site-verification ID (Google Search Console)
@@ -202,6 +203,7 @@ kramdown:
 # Includes & excludes
 include: ['_pages']
 exclude:
+  - _viewer
   - bin
   - Gemfile
   - Gemfile.lock

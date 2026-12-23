@@ -1,0 +1,8 @@
+{
+  "name": "yaoweihu",
+  "private": true,
+  "scripts": {
+    "test": "node worker.test.mjs",
+    "deploy": "node deploy.mjs"
+  }
+}

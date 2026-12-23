@@ -1,0 +1,41 @@
+---
+layout: page
+title: Privacy
+permalink: /privacy/
+nav: false
+skip_viewer: true
+---
+{% if site.viewer_api != blank %}
+<p>To understand site traffic, I use Cloudflare to record the time, page path, IP address and
+approximate country and city of each page view. I keep these details in a private database
+for the current day and the previous six days in Chicago time. I retain daily counts and
+a keyed digest of each IP address for all-time visitor counts. This counter skips browsers
+that send Do Not Track or Global Privacy Control signals.</p>
+{% endif %}
+<p>This site also uses Google Analytics. Some posts include a ClustrMaps visitor map.
+You can turn off my page counter and Google Analytics for future page loads in this browser.
+This preference is stored locally and does not control third-party embeds.</p>
+<button type="button" id="preference" class="btn btn-outline-secondary">Turn off analytics</button>
+<p id="state" role="status"></p>
+<p>For questions, <a href="mailto:{{ site.email }}">contact me</a>.</p>
+<script>
+  (function () {
+    var button = document.getElementById('preference');
+    function update(toggle) {
+      try {
+        var disabled = localStorage.getItem('analytics_opt_out') === '1';
+        if (toggle) {
+          disabled = !disabled;
+          localStorage.setItem('analytics_opt_out', disabled ? '1' : '0');
+        }
+        button.textContent = disabled ? 'Turn on analytics' : 'Turn off analytics';
+        document.getElementById('state').textContent = disabled ? 'You have opted out on this browser.' : '';
+      } catch (error) {
+        button.disabled = true;
+        document.getElementById('state').textContent = 'Browser storage is unavailable.';
+      }
+    }
+    update(false);
+    button.onclick = function () { update(true); };
+  })();
+</script>
