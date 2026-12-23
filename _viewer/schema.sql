@@ -75,6 +75,43 @@ CREATE TABLE IF NOT EXISTS browser_days (
   PRIMARY KEY(day, fingerprint)
 ) WITHOUT ROWID;
 
+-- One starting location per visit, including visits without a browser ID.
+-- estimated: 0 = network, 1 = city centre, 2 = ambiguous city name.
+CREATE TABLE IF NOT EXISTS session_places (
+  id INTEGER PRIMARY KEY REFERENCES visit_sessions(id) ON DELETE CASCADE,
+  region TEXT NOT NULL,
+  lat REAL,
+  lng REAL,
+  estimated INTEGER NOT NULL DEFAULT 0
+);
+
+-- Reuse known city positions when upgrading older, regionless records.
+INSERT OR IGNORE INTO session_places (id, region, lat, lng, estimated)
+SELECT s.id, MIN(b.region), ROUND(AVG(b.lat), 1), ROUND(AVG(b.lng), 1), 1
+FROM visit_sessions s JOIN browser_days b ON b.country = s.country AND b.city = s.city
+WHERE b.lat IS NOT NULL AND b.region IS NOT NULL AND s.id NOT IN (SELECT id FROM session_places)
+GROUP BY s.id HAVING COUNT(DISTINCT b.region) = 1;
+
+-- Expired visits contribute only to an undated, anonymous city total.
+CREATE TABLE IF NOT EXISTS archived_city_visits (
+  country TEXT NOT NULL,
+  region TEXT NOT NULL,
+  city TEXT NOT NULL,
+  lat REAL,
+  lng REAL,
+  estimated INTEGER NOT NULL,
+  visits INTEGER NOT NULL,
+  PRIMARY KEY(country, region, city)
+) WITHOUT ROWID;
+
+CREATE VIEW IF NOT EXISTS daily_city_visits AS
+SELECT s.day, COALESCE(s.country, '') AS country, COALESCE(p.region, '') AS region, s.city,
+  ROUND(AVG(p.lat), 1) AS lat, ROUND(AVG(p.lng), 1) AS lng,
+  COALESCE(MAX(p.estimated), 0) AS estimated, COUNT(*) AS visits
+FROM visit_sessions s LEFT JOIN session_places p ON p.id = s.id
+WHERE s.city IS NOT NULL AND s.city != ''
+GROUP BY s.day, COALESCE(s.country, ''), COALESCE(p.region, ''), s.city;
+
 -- No location is stored alongside a permanent browser ID.
 CREATE TABLE IF NOT EXISTS mapped_browsers (
   fingerprint TEXT PRIMARY KEY

@@ -51,6 +51,9 @@ async function collect(request, { DB, IP_SECRET }) {
   const now = Date.now();
   const day = calendar.format(now);
   const { country, region, city, latitude, longitude } = request.cf || {};
+  const lat = coordinate(latitude, 90);
+  const lng = coordinate(longitude, 180);
+  const located = lat !== null && lng !== null;
   const digest = scope => createHmac('sha256', IP_SECRET).update(scope + ':' + visitor).digest('hex');
   const browser = visitor ? digest('session') : null;
   const cutoff = now - sessionTimeout;
@@ -68,11 +71,14 @@ async function collect(request, { DB, IP_SECRET }) {
         WHERE browser IS ? AND (browser IS NOT NULL OR ip = ?) AND last_seen > ?
       )`).bind(day, now, now, browser, ip, country || null, city || null, browser, ip, cutoff),
   ];
+  if (city) {
+    writes.push(DB.prepare(`INSERT OR IGNORE INTO session_places (id, region, lat, lng)
+      SELECT id, ?, ?, ? FROM visit_sessions
+      WHERE browser IS ? AND ip = ? AND visited_at = ? AND city = ?`)
+      .bind(region || '', located ? lat : null, located ? lng : null, browser, ip, now, city));
+  }
   if (visitor) {
     const mapId = digest('map');
-    const lat = coordinate(latitude, 90);
-    const lng = coordinate(longitude, 180);
-    const located = lat !== null && lng !== null;
     // D1 executes this batch atomically, including the check before inserting today's browser.
     writes.push(
       DB.prepare('INSERT OR IGNORE INTO browser_visitors VALUES (?)').bind(digest('lifetime')),
@@ -116,6 +122,37 @@ function locations(DB, start, end) {
     ORDER BY visitors DESC, country, city`).bind(start, end);
 }
 
+// Merge visits into city pins without treating a session as a unique browser.
+// A regionless historical name can match a known region only if it is unambiguous.
+function mergeCities(browsers, visits) {
+  const regions = new Map();
+  const cityKey = p => JSON.stringify([p.country || '', p.city]);
+  for (const p of [...browsers, ...visits]) {
+    if (!p.city || !p.region) continue;
+    const key = cityKey(p);
+    if (!regions.has(key)) regions.set(key, p.region);
+    else if (regions.get(key) !== p.region) regions.set(key, '');
+  }
+  const cities = new Map();
+  for (const p of [...browsers, ...visits]) {
+    const region = p.region || (p.city && regions.get(cityKey(p))) || '';
+    const key = p.city ? JSON.stringify([cityKey(p), region]) : p;
+    if (!cities.has(key)) cities.set(key, {
+      country: p.country, region: region || null, city: p.city,
+      lat: null, lng: null, visitors: 0, visits: 0,
+    });
+    const point = cities.get(key);
+    point.visitors += p.visitors || 0;
+    point.visits += p.visits || 0;
+    if (p.lat != null && (point.lat == null || (point.estimated || 0) > (p.estimated || 0))) {
+      point.lat = p.lat;
+      point.lng = p.lng;
+      point.estimated = p.estimated || 0;
+    }
+  }
+  return [...cities.values()].sort((a, b) => b.visitors - a.visitors || b.visits - a.visits);
+}
+
 async function report(request, { DB, VIEWER_TOKEN, STATS_LIMIT }, params) {
   const ip = request.headers.get('CF-Connecting-IP');
   if (!ip || !(await STATS_LIMIT.limit({ key: ip })).success) return empty(429);
@@ -131,7 +168,7 @@ async function report(request, { DB, VIEWER_TOKEN, STATS_LIMIT }, params) {
   if (!/^\d{4}-\d\d-\d\d$/.test(day) || day < start || day > today
       || !Number.isSafeInteger(before) || before <= 0) return empty(400);
 
-  const [totals, daily, visits, weekMap, dayMap, tracking, allMap, sessionCount] = await DB.batch([
+  const [totals, daily, visits, weekMap, dayMap, tracking, allMap, sessionCount, cities, archive] = await DB.batch([
     DB.prepare(`SELECT COALESCE(SUM(views), 0) AS views,
       (SELECT COUNT(*) FROM browser_visitors) AS visitors FROM daily`),
     DB.prepare(`SELECT d.day, d.views, COALESCE(b.visitors, 0) AS visitors FROM daily d
@@ -148,6 +185,8 @@ async function report(request, { DB, VIEWER_TOKEN, STATS_LIMIT }, params) {
         CASE WHEN city = '' THEN lat END, CASE WHEN city = '' THEN lng END
       ORDER BY visitors DESC, country, city`),
     DB.prepare('SELECT COUNT(*) AS visits FROM visit_sessions WHERE day = ?').bind(day),
+    DB.prepare('SELECT * FROM daily_city_visits'),
+    DB.prepare('SELECT * FROM archived_city_visits'),
   ]);
   const all = allMap.results;
   const missing = totals.results[0].visitors - all.reduce((n, place) => n + place.visitors, 0);
@@ -156,7 +195,11 @@ async function report(request, { DB, VIEWER_TOKEN, STATS_LIMIT }, params) {
   return Response.json({
     totals: totals.results[0], daily: daily.results, today, start, day, rows, pageSize,
     visitCount: sessionCount.results[0].visits,
-    locations: { all, week: weekMap.results, day: dayMap.results },
+    locations: {
+      all: mergeCities(all, [...cities.results, ...archive.results]),
+      week: mergeCities(weekMap.results, cities.results.filter(p => p.day >= start && p.day <= today)),
+      day: mergeCities(dayMap.results, cities.results.filter(p => p.day === day)),
+    },
     visitorStart: tracking.results[0].started,
     next: visits.results.length > pageSize ? rows.at(-1).id : null,
   }, { headers });
@@ -176,6 +219,13 @@ export default {
   async scheduled(event, { DB }) {
     const start = oldestDay(calendar.format(event.scheduledTime));
     await DB.batch([
+      DB.prepare(`INSERT INTO archived_city_visits (country, region, city, lat, lng, estimated, visits)
+        SELECT country, region, city, lat, lng, estimated, visits FROM daily_city_visits WHERE day < ?
+        ON CONFLICT(country, region, city) DO UPDATE SET
+          visits = visits + excluded.visits,
+          lat = COALESCE(excluded.lat, lat), lng = COALESCE(excluded.lng, lng),
+          estimated = CASE WHEN excluded.lat IS NULL THEN estimated ELSE excluded.estimated END`).bind(start),
+      DB.prepare('DELETE FROM session_places WHERE id IN (SELECT id FROM visit_sessions WHERE day < ?)').bind(start),
       DB.prepare('DELETE FROM visits WHERE day < ?').bind(start),
       DB.prepare('DELETE FROM visit_sessions WHERE day < ?').bind(start),
       DB.prepare('DELETE FROM browser_days WHERE day < ?').bind(start),

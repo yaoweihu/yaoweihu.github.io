@@ -12,7 +12,8 @@ page count and a browser ID digest for each visit. After 30 minutes of inactivit
 load starts a new visit. My counter does not record page paths. I keep visit details in a private database
 for the current day and the previous six days in Chicago time. The private visitor map uses
 approximate IP-based locations for the same period, with coordinates rounded to 0.1 degrees.
-For the all-time map, I keep cumulative counts by location and a separate set of browser ID
+When coordinates are unavailable, I may estimate a city centre from a local copy of GeoNames.
+For the all-time map, I keep cumulative visit and visitor counts by location and a separate set of browser ID
 digests to avoid counting a browser twice. These totals contain no IP addresses or visit times.
 This site stores a random visitor ID in your browser's local storage to count returning
 visitors even if their IP changes. I retain daily totals and a keyed digest of the random ID

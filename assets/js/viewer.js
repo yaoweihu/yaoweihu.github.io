@@ -1,5 +1,5 @@
 import { viewerToken } from './viewer-password.js';
-import { visitorMap } from './viewer-map.js?v=5';
+import { visitorMap } from './viewer-map.js?v=7';
 
 (() => {
   const el = id => document.getElementById(id);

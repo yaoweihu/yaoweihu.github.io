@@ -99,7 +99,10 @@ test('Chicago midnight, repeated visits, DST, seven-day expiry and all-time coun
   await visit('192.0.2.2', '/', first, { city: 'Paris', latitude: 48.9, longitude: 2.3 });
   const later = await (await stats()).json();
   assert.deepEqual(later.totals, { views: 5, visitors: 2 });
-  assert.deepEqual(later.locations.all, data.locations.week);
+  assert.deepEqual(later.locations.all.filter(p => p.visitors), data.locations.week);
+  assert.equal(later.locations.all[1].city, 'Paris');
+  assert.equal(later.locations.all[1].visitors, 0);
+  assert.equal(later.locations.all[1].visits, 1);
   assert.equal(later.locations.week[0].city, 'Paris');
 });
 
@@ -131,7 +134,7 @@ test('changing IP does not split a browser, shared IP does not merge browsers', 
   assert.deepEqual(data.totals, { views: 4, visitors: 2 });
   assert.equal(data.daily[0].visitors, 2);
   assert.deepEqual(data.locations.week, [
-    { city: 'Chicago', region: 'Illinois', country: 'US', lat: 41.9, lng: -87.6, visitors: 2 },
+    { city: 'Chicago', region: 'Illinois', country: 'US', lat: 41.9, lng: -87.6, visitors: 2, visits: 2, estimated: 0 },
   ]);
   assert.equal(data.visitCount, 2);
   assert.deepEqual(data.rows.map(r => [r.ip, r.views]), [['2001:db8::2', 1], ['192.0.2.1', 3]]);
@@ -151,9 +154,9 @@ test('weekly map counts once across days, uses first available location and repo
   const data = await (await stats()).json();
   assert.deepEqual(data.daily.map(d => d.visitors), [1, 2]);
   assert.equal(data.visitorStart, now - 86400000);
-  assert.deepEqual(data.locations.week.map(p => p.city), [null, 'Chicago']);
-  assert.deepEqual(data.locations.day.map(p => p.city), [null, 'Tokyo']);
-  assert.deepEqual(data.locations.all.map(p => p.city), ['Chicago', null]);
+  assert.deepEqual(data.locations.week.map(p => p.city), [null, 'Chicago', 'Tokyo']);
+  assert.deepEqual(data.locations.day.map(p => p.city), ['Tokyo', null]);
+  assert.deepEqual(data.locations.all.map(p => p.city), ['Chicago', null, 'Tokyo']);
   assert.equal(data.locations.week[0].lat, null);
   assert.equal(data.locations.week[0].lng, null);
   assert.equal((await (await stats('?day=2026-12-22')).json()).locations.day.length, 1);
@@ -183,7 +186,7 @@ test('old IP counters never enter the new counts and cached scripts only add vie
   const data = await (await stats()).json();
   assert.equal(data.visitorStart, null);
   assert.deepEqual(data.totals, { views: 13, visitors: 0 });
-  assert.deepEqual(data.locations.week, []);
+  assert.deepEqual(data.locations.week.map(p => [p.city, p.visits, p.visitors]), [['Chicago', 1, 0]]);
   await visit();
   assert.deepEqual((await (await stats()).json()).daily, [{ day: today, views: 14, visitors: 1 }]);
 });
@@ -224,4 +227,32 @@ test('legacy records group by IP and time gap exactly once on redeploy', async (
   assert.equal(data.visitCount, 3);
   assert.deepEqual(data.rows.map(row => row.views), [1, 1, 2]);
   assert(!JSON.stringify(data.rows).includes('path'));
+});
+
+test('historic city centres supplement unique pins and survive expiry only in aggregate', async t => {
+  const { db, visit, stats, env } = setup();
+  let now = Date.parse('2026-12-23T18:00:00Z');
+  t.mock.method(Date, 'now', () => now);
+  await visit();
+  await visit('192.0.2.5', '/', second);
+  db.exec(`INSERT INTO visit_sessions(id, day, visited_at, last_seen, ip, country, city, views) VALUES
+    (3, '2026-12-23', 1, 1, '192.0.2.11', 'US', 'Chicago', 1),
+    (4, '2026-12-23', 2, 2, '192.0.2.12', 'CA', 'Example', 2),
+    (5, '2026-12-22', 3, 3, '192.0.2.13', 'CA', 'Example', 1),
+    (6, '2026-12-23', 4, 4, '192.0.2.14', 'AU', 'Example', 1);
+    INSERT INTO session_places VALUES (4, '', 46, -70, 1), (5, '', 46, -70, 1), (6, '', -22, 128, 2);`);
+  db.exec(readFileSync(new URL('schema.sql', import.meta.url), 'utf8'));
+  const { locations, totals } = await (await stats()).json();
+  assert.equal(totals.visitors, 2);
+  const counts = points => points.map(p => [p.country, p.visitors, p.visits, p.estimated]).sort();
+  assert.deepEqual(counts(locations.week), [['AU', 0, 1, 2], ['CA', 0, 2, 1], ['US', 2, 3, 0]]);
+  assert.deepEqual(counts(locations.day), [['AU', 0, 1, 2], ['CA', 0, 1, 1], ['US', 2, 3, 0]]);
+  assert.deepEqual(counts(locations.all), counts(locations.week));
+  now += 7 * 86400000;
+  for (let i = 0; i < 2; i++) await worker.scheduled({ scheduledTime: now }, env);
+  const after = await (await stats()).json();
+  assert.equal(after.locations.week.length, 0);
+  assert.deepEqual(counts(after.locations.all), counts(locations.all));
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM session_places').get().n, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM visit_sessions').get().n, 0);
 });
