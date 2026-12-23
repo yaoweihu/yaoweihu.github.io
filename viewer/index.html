@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://yaoweihu-viewer.yaoweihu.workers.dev; base-uri 'none'; form-action 'none'">
+  <title>Visitor analytics · Yaowei Hu</title>
+  <link rel="stylesheet" href="/assets/css/viewer.css">
+  <script defer src="/assets/js/viewer.js"></script>
+</head>
+<body data-api="https://yaoweihu-viewer.yaoweihu.workers.dev">
+  <header>
+    <a href="/">← Yaowei Hu</a>
+    <button id="logout" hidden>Sign out</button>
+  </header>
+  <main>
+    <section id="access">
+      <svg aria-hidden="true" width="32" height="32" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+        <rect x="4" y="10" width="16" height="12" rx="3"></rect><path d="M7 10V7a5 5 0 1 1 10 0v3M12 15v2"></path>
+      </svg>
+      <h1>Visitor analytics</h1>
+      
+      <p>Enter your private key to view traffic for yaoweihu.github.io.</p>
+      <form id="login">
+        <label for="key">Viewer key</label>
+        <input type="password" id="key" required autocomplete="off" spellcheck="false">
+        <button type="submit">View analytics</button>
+      </form>
+      <noscript>Enable JavaScript to view analytics.</noscript>
+      
+    </section>
+    <p id="error" role="alert"></p>
+    <div id="dashboard" hidden>
+      <div class="heading">
+        <h1>Visitor analytics</h1>
+        <button id="refresh">Refresh</button>
+      </div>
+      <p class="note">Chicago time · Updated <span id="updated"></span></p>
+      <section id="metrics" aria-label="Traffic summary">
+        <div>All-time views<strong id="views"></strong>
+</div>
+        <div>Unique IPs<strong id="visitors"></strong>
+</div>
+        <div>Views today<strong id="today-views"></strong>
+</div>
+        <div>Unique IPs today<strong id="today-visitors"></strong>
+</div>
+      </section>
+      <section>
+        <div class="heading">
+          <h2>Last 7 days</h2>
+          <div class="legend">
+<span>Views</span><span>Unique IPs</span>
+</div>
+        </div>
+        <div id="days" aria-label="Choose a day to see its page views"></div>
+      </section>
+      <section>
+        <div class="heading">
+          <h2 id="date"></h2>
+          <span id="summary"></span>
+        </div>
+        <div id="details">
+          <table>
+            <thead><tr>
+<th>Time</th>
+<th>IP address</th>
+<th>Country</th>
+<th>City</th>
+<th>Page</th>
+</tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <p id="empty" hidden>No page views on this day.</p>
+          <button id="more" hidden>Load more</button>
+        </div>
+      </section>
+      <p class="note">Each page load counts as a view. Unique IPs estimate visitors, who may share or change addresses.
+        Locations are approximate. Individual records are kept for seven calendar days.</p>
+    </div>
+  </main>
+</body>
+</html>

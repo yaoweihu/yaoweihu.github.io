@@ -142,8 +142,10 @@
       <div class="container mt-0">
         © Copyright 2026 Yaowei  Hu. Powered by Jekyll with al-folio theme.
 
+        <a href="/privacy/">Privacy</a>
       </div>
     </footer>
+
 
     <!-- JavaScripts -->
     <!-- jQuery -->
@@ -180,9 +182,11 @@
   </script>
   <script defer type="text/javascript" id="MathJax-script" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.0/es5/tex-mml-chtml.js"></script>
 
-    <!-- Google Analytics - skipped when isOwner flag is set in localStorage -->
+    
+  <script defer src="/assets/js/visit.js" data-api="https://yaoweihu-viewer.yaoweihu.workers.dev" data-path="/news/announcement_4/"></script>
+<!-- Google Analytics - skipped when isOwner flag is set in localStorage -->
   <script>
-    if (localStorage.getItem('site_owner') !== '1') {
+    if (localStorage.getItem('site_owner') !== '1' && localStorage.getItem('analytics_opt_out') !== '1') {
       var _gaScript = document.createElement('script');
       _gaScript.async = true;
       _gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-1PPG4N54FM';

@@ -1,0 +1,135 @@
+(() => {
+  const el = id => document.getElementById(id);
+  const api = document.body.dataset.api;
+  if (!api) return;
+  const time = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Chicago', timeStyle: 'medium', hour12: false,
+  });
+  const countries = new Intl.DisplayNames('en', { type: 'region' });
+  const count = number => number.toLocaleString('en-US');
+  let token = '', selected = '', next = null, controller, refreshTimer;
+
+  function signOut() {
+    controller?.abort();
+    clearTimeout(refreshTimer);
+    token = selected = '';
+    next = null;
+    el('dashboard').hidden = el('logout').hidden = true;
+    el('rows').replaceChildren();
+    el('days').replaceChildren();
+    for (const field of document.querySelectorAll('#metrics strong, #date, #summary, #updated, #error')) {
+      field.textContent = '';
+    }
+    el('access').hidden = false;
+    el('login').reset();
+  }
+
+  function drawWeek(data) {
+    const max = Math.max(1, ...data.daily.map(d => d.views));
+    const days = new Map(data.daily.map(d => [d.day, d]));
+    const date = new Date(data.start);
+    el('days').replaceChildren();
+    for (let i = 0; i < 7; i++, date.setUTCDate(date.getUTCDate() + 1)) {
+      const day = date.toISOString().slice(0, 10);
+      const { views, visitors } = days.get(day) || { views: 0, visitors: 0 };
+      const button = document.createElement('button');
+      button.setAttribute('aria-pressed', day === data.day);
+      button.title = day + ' · ' + count(views) + ' views · ' + count(visitors) + ' unique IPs';
+      button.setAttribute('aria-label', button.title);
+      button.onclick = () => load(day);
+      const bars = document.createElement('span');
+      for (const value of [views, visitors]) {
+        const bar = document.createElement('i');
+        bar.style.height = (100 * value / max) + '%';
+        bars.append(bar);
+      }
+      button.append(count(views), bars, day === data.today ? 'Today' : day.slice(5).replace('-', '/'));
+      el('days').append(button);
+    }
+    const today = days.get(data.today);
+    el('views').textContent = count(data.totals.views);
+    el('visitors').textContent = count(data.totals.visitors);
+    el('today-views').textContent = count(today?.views || 0);
+    el('today-visitors').textContent = count(today?.visitors || 0);
+    const current = days.get(data.day);
+    el('date').textContent = data.day;
+    el('summary').textContent = count(current?.views || 0) + ' views · ' + count(current?.visitors || 0) + ' unique IPs';
+  }
+
+  function render(data, append) {
+    if (!append) {
+      el('rows').replaceChildren();
+      drawWeek(data);
+      el('updated').textContent = time.format(Date.now());
+    }
+    selected = data.day;
+    next = data.next;
+    for (const visit of data.rows) {
+      const country = /^[A-Z]{2}$/.test(visit.country) ? countries.of(visit.country) : null;
+      const row = el('rows').insertRow();
+      for (const value of [time.format(visit.visited_at), visit.ip, country, visit.city, visit.path]) {
+        row.insertCell().textContent = value || '—';
+      }
+    }
+    el('empty').hidden = el('rows').rows.length > 0;
+    el('more').hidden = !next;
+    el('access').hidden = true;
+    el('dashboard').hidden = el('logout').hidden = false;
+    // Don't interrupt a historical view or discard extra pages the owner loaded.
+    if (!append && selected === data.today) {
+      refreshTimer = setTimeout(() => {
+        if (document.hidden) {
+          document.addEventListener('visibilitychange', () => load(), {
+            once: true, signal: controller.signal,
+          });
+        } else {
+          load();
+        }
+      }, 60000);
+    }
+  }
+
+  async function load(day = '', before = null) {
+    clearTimeout(refreshTimer);
+    controller?.abort();
+    controller = new AbortController();
+    const { signal } = controller;
+    el('error').textContent = '';
+    el('more').disabled = el('login').querySelector('button').disabled = true;
+    const url = new URL(api + '/stats');
+    if (day) url.searchParams.set('day', day);
+    if (before) url.searchParams.set('before', before);
+    try {
+      const response = await fetch(url, {
+        headers: { Authorization: 'Bearer ' + token }, signal,
+        credentials: 'omit', redirect: 'error', cache: 'no-store',
+      });
+      if (response.status === 401) {
+        signOut();
+        el('error').textContent = 'Invalid viewer key. Please try again.';
+      } else if (response.status === 400 && day) {
+        return load();
+      } else if (response.ok) {
+        const data = await response.json();
+        if (!signal.aborted) render(data, Boolean(before));
+      } else {
+        throw new Error();
+      }
+    } catch {
+      if (!signal.aborted) el('error').textContent = 'Could not load analytics. Check your connection and try again.';
+    } finally {
+      if (signal === controller.signal) el('more').disabled = el('login').querySelector('button').disabled = false;
+    }
+  }
+
+  el('login').onsubmit = event => {
+    event.preventDefault();
+    token = el('key').value.trim();
+    el('key').value = '';
+    load();
+  };
+  el('logout').onclick = signOut;
+  el('refresh').onclick = () => load(selected);
+  el('more').onclick = () => load(selected, next);
+  window.addEventListener('pagehide', signOut);
+})();
