@@ -1,4 +1,5 @@
 import { viewerToken } from './viewer-password.js';
+import { visitorMap } from './viewer-map.js';
 
 (() => {
   const el = id => document.getElementById(id);
@@ -20,6 +21,9 @@ import { viewerToken } from './viewer-password.js';
     timeZone: 'America/Chicago', timeStyle: 'medium', hour12: false,
   });
   const countries = new Intl.DisplayNames('en', { type: 'region' });
+  const countryName = code => /^[A-Z]{2}$/.test(code) ? countries.of(code) : null;
+  const map = visitorMap(countryName);
+  const chicagoDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Chicago' });
   const count = number => number.toLocaleString('en-US');
   let token = '', selected = '', next = null, controller, refreshTimer;
 
@@ -31,7 +35,8 @@ import { viewerToken } from './viewer-password.js';
     el('dashboard').hidden = el('logout').hidden = true;
     el('rows').replaceChildren();
     el('days').replaceChildren();
-    for (const field of document.querySelectorAll('#metrics strong, #date, #summary, #updated, #error')) {
+    map.clear();
+    for (const field of document.querySelectorAll('#metrics strong, #date, #summary, #updated, #error, #tracking')) {
       field.textContent = '';
     }
     el('access').hidden = false;
@@ -40,6 +45,13 @@ import { viewerToken } from './viewer-password.js';
   }
 
   function drawWeek(data) {
+    const started = data.visitorStart && chicagoDay.format(data.visitorStart);
+    el('tracking').textContent = started
+      ? 'Unique visitors are counted by browser since ' + started + ' at ' + time.format(data.visitorStart) + ' Chicago time.'
+      : 'Unique visitor counts start with the first visit from an updated browser page.';
+    const describe = (day, views, visitors) => count(views) + (views === 1 ? ' view' : ' views') +
+      (!started || day < started ? ' · Visitors unavailable' :
+        ' · ' + count(visitors) + (visitors === 1 ? ' unique visitor' : ' unique visitors'));
     const max = Math.max(1, ...data.daily.map(d => d.views));
     const days = new Map(data.daily.map(d => [d.day, d]));
     const date = new Date(data.start);
@@ -49,7 +61,7 @@ import { viewerToken } from './viewer-password.js';
       const { views, visitors } = days.get(day) || { views: 0, visitors: 0 };
       const button = document.createElement('button');
       button.setAttribute('aria-pressed', day === data.day);
-      button.title = day + ' · ' + count(views) + ' views · ' + count(visitors) + ' unique IPs';
+      button.title = day + ' · ' + describe(day, views, visitors);
       button.setAttribute('aria-label', button.title);
       button.onclick = () => load(day);
       const bars = document.createElement('span');
@@ -68,7 +80,8 @@ import { viewerToken } from './viewer-password.js';
     el('today-visitors').textContent = count(today?.visitors || 0);
     const current = days.get(data.day);
     el('date').textContent = data.day;
-    el('summary').textContent = count(current?.views || 0) + ' views · ' + count(current?.visitors || 0) + ' unique IPs';
+    el('summary').textContent = describe(data.day, current?.views || 0, current?.visitors || 0);
+    map.update(data);
   }
 
   function render(data, append) {
@@ -80,7 +93,7 @@ import { viewerToken } from './viewer-password.js';
     selected = data.day;
     next = data.next;
     for (const visit of data.rows) {
-      const country = /^[A-Z]{2}$/.test(visit.country) ? countries.of(visit.country) : null;
+      const country = countryName(visit.country);
       const row = el('rows').insertRow();
       for (const value of [time.format(visit.visited_at), visit.ip, country, visit.city, visit.path]) {
         row.insertCell().textContent = value || '—';

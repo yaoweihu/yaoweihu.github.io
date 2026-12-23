@@ -90,3 +90,43 @@ td:nth-child(2), td:last-child { font-family: monospace; overflow-wrap: anywhere
   td:nth-child(4)::before { content: 'City · '; }
   td:last-child { grid-column: 1 / -1; color: var(--accent); max-width: none; }
 }
+
+/* Visitor map */
+#metrics { margin-bottom: 10px; }
+#tracking { margin-bottom: 26px; }
+.range, .zoom { display: flex; gap: 4px; }
+.range button, .zoom button { padding: 6px 10px; }
+.geography { display: grid; grid-template-columns: minmax(0, 2.6fr) minmax(220px, 1fr); gap: 18px; margin: 14px 0 10px; }
+#map { position: relative; aspect-ratio: 2; overflow: hidden; background: #f3f7fa; border-radius: 10px; }
+#map.zoomed { touch-action: none; cursor: grab; }
+#map.zoomed:active { cursor: grabbing; }
+#world, #world::before, #pins { position: absolute; inset: 0; }
+#world { transform-origin: top left; }
+#world::before { content: ''; background: url('../img/viewer-world.svg') center / 100% 100% no-repeat; }
+@media (prefers-color-scheme: dark) {
+  #map { background: #202831; }
+  #world::before { filter: brightness(.42) saturate(1.4); }
+}
+.zoom { position: absolute; left: 8px; bottom: 8px; }
+.zoom button { min-width: 34px; font-weight: 650; }
+.zoom button:disabled { cursor: default; }
+.pin {
+  position: absolute; border-radius: 50%; padding: 0; background: var(--accent);
+  width: var(--size); height: var(--size); border: 2px solid var(--paper);
+  transform: translate(-50%, -50%) scale(var(--inverse, 1));
+  box-shadow: 0 0 0 5px rgba(166, 45, 154, .16); opacity: .88;
+}
+.pin:hover, .pin.selected { z-index: 1; background: var(--accent); outline: 3px solid var(--accent); opacity: 1; }
+.places { display: flex; flex-direction: column; min-height: 0; }
+#map-total { padding: 6px 0 12px; font-weight: 600; border-bottom: 1px solid var(--line); }
+#cities { flex: 1 1 0; position: relative; overflow-y: auto; color: var(--muted); font-size: 14px; }
+#cities > * { display: flex; justify-content: space-between; gap: 8px; text-align: left; width: 100%; padding: 10px 6px; border: none; }
+#cities button { color: var(--ink); font-weight: 400; }
+#cities b { color: var(--accent); }
+#cities .selected { background: var(--tint); }
+@media (max-width: 760px) {
+  .geography { grid-template-columns: 1fr; gap: 6px; }
+  #cities { flex: auto; max-height: 170px; }
+  .range button { font-size: 12px; }
+  .zoom { left: 4px; bottom: 4px; }
+}

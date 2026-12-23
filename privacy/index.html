@@ -122,8 +122,11 @@
             
 <p>To understand site traffic, I use Cloudflare to record the time, page path, IP address and
 approximate country and city of each page view. I keep these details in a private database
-for the current day and the previous six days in Chicago time. I retain daily counts and
-a keyed digest of each IP address for all-time visitor counts. This counter skips browsers
+for the current day and the previous six days in Chicago time. The private visitor map uses
+approximate IP-based locations for the same period, with coordinates rounded to 0.1 degrees.
+This site stores a random visitor ID in your browser's local storage to count returning
+visitors even if their IP changes. I retain daily totals and a keyed digest of the random ID
+for all-time visitor counts. Opting out removes the ID from this browser. This counter skips browsers
 that send Do Not Track or Global Privacy Control signals.</p>
 
 <p>This site also uses Google Analytics. Some posts include a ClustrMaps visitor map.
@@ -141,6 +144,7 @@ This preference is stored locally and does not control third-party embeds.</p>
         if (toggle) {
           disabled = !disabled;
           localStorage.setItem('analytics_opt_out', disabled ? '1' : '0');
+          if (disabled) localStorage.removeItem('viewer_visitor');
         }
         button.textContent = disabled ? 'Turn on analytics' : 'Turn off analytics';
         document.getElementById('state').textContent = disabled ? 'You have opted out on this browser.' : '';
