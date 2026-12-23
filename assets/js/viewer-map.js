@@ -50,16 +50,27 @@ export function visitorMap(countryName) {
     el('map-total').textContent = format(total) + (total === 1 ? ' unique visitor' : ' unique visitors');
     pins.replaceChildren();
     cities.replaceChildren();
-    if (!total) cities.textContent = 'No browser visits recorded for this period.';
+    if (!points.length) cities.textContent = 'No visits recorded for this period.';
     for (const point of points) {
       const located = point.lat != null && point.lng != null;
+      const visitsOnly = !point.visitors;
+      const visits = format(point.visits || 0) + (point.visits === 1 ? ' visit' : ' visits');
+      const estimate = point.estimated === 2 ? 'Estimated · Multiple cities share this name' :
+        point.estimated ? 'Estimated city centre' : '';
       const place = [point.city, point.region, countryName(point.country)].filter(Boolean).join(', ');
       const name = place || 'Unknown location';
       const row = document.createElement(located ? 'button' : 'div');
+      if (visitsOnly) row.className = 'visits-only';
       const label = document.createElement('span');
       label.textContent = name + (located ? '' : ' · Not mapped');
+      const detail = [!visitsOnly && point.visits ? visits : '', estimate].filter(Boolean).join(' · ');
+      if (detail) {
+        const note = document.createElement('small');
+        note.textContent = detail;
+        label.append(note);
+      }
       const count = document.createElement('b');
-      count.textContent = format(point.visitors);
+      count.textContent = visitsOnly ? visits : format(point.visitors);
       row.append(label, count);
       cities.append(row);
       if (!located) continue;
@@ -67,11 +78,12 @@ export function visitorMap(countryName) {
       const x = (point.lng + 180) / 360;
       const y = (90 - point.lat) / 180;
       const pin = document.createElement('button');
-      pin.className = 'pin';
+      pin.className = visitsOnly ? 'pin visits-only' : 'pin';
       pin.style.left = (x * 100) + '%';
       pin.style.top = (y * 100) + '%';
-      pin.style.setProperty('--size', Math.min(42, 14 + Math.sqrt(point.visitors) * 6) + 'px');
-      pin.title = name + ' · ' + count.textContent;
+      pin.style.setProperty('--size', Math.min(42, 14 + Math.sqrt(point.visitors || point.visits) * 6) + 'px');
+      const metric = visitsOnly ? visits : count.textContent + (point.visitors === 1 ? ' unique visitor' : ' unique visitors');
+      pin.title = [name, metric, detail].filter(Boolean).join(' · ');
       pin.setAttribute('aria-label', pin.title);
       // The adjacent list provides a keyboard target even for overlapping dots.
       pin.tabIndex = -1;

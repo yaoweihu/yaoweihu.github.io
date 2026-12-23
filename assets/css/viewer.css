@@ -123,12 +123,20 @@ td:last-child, th:last-child { text-align: right; }
   box-shadow: 0 0 0 5px rgba(166, 45, 154, .16); opacity: .88;
 }
 .pin:hover, .pin.selected { z-index: 1; background: var(--accent); outline: 3px solid var(--accent); opacity: 1; }
+.pin.visits-only { background: var(--secondary); outline-color: var(--secondary); box-shadow: 0 0 0 5px rgba(41, 150, 145, .18); }
+.map-legend { justify-content: start; flex-wrap: wrap; }
+.map-legend span::before { border-radius: 50%; }
 .places { display: flex; flex-direction: column; min-height: 0; }
 #map-total { padding: 6px 0 12px; font-weight: 600; border-bottom: 1px solid var(--line); }
 #cities { flex: 1 1 0; position: relative; overflow-y: auto; color: var(--muted); font-size: 14px; }
 #cities > * { display: flex; justify-content: space-between; gap: 8px; text-align: left; width: 100%; padding: 10px 6px; border: none; }
 #cities button { color: var(--ink); font-weight: 400; }
-#cities b { color: var(--accent); }
+#cities b { color: var(--accent); white-space: nowrap; }
+#cities small { display: block; color: var(--muted); font-size: 12px; margin-top: 3px; }
+#cities .visits-only b { color: #127570; }
+@media (prefers-color-scheme: dark) {
+  #cities .visits-only b { color: var(--secondary); }
+}
 #cities .selected { background: var(--tint); }
 @media (max-width: 760px) {
   .geography { grid-template-columns: 1fr; gap: 6px; }

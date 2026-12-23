@@ -8,8 +8,8 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://yaoweihu-viewer.yaoweihu.workers.dev; base-uri 'none'; form-action 'none'">
   <title>Visitor analytics · Yaowei Hu</title>
-  <link rel="stylesheet" href="/assets/css/viewer.css?v=6">
-  <script type="module" src="/assets/js/viewer.js?v=6"></script>
+  <link rel="stylesheet" href="/assets/css/viewer.css?v=7">
+  <script type="module" src="/assets/js/viewer.js?v=7"></script>
 </head>
 <body data-api="https://yaoweihu-viewer.yaoweihu.workers.dev">
   <header>
@@ -76,8 +76,13 @@
             <div id="cities"></div>
           </div>
         </div>
-        <p class="note">Each browser counts once per period, at its first available approximate location.
-          Select a city to zoom in. Map by <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a>.</p>
+        <div class="legend map-legend">
+<span>Unique visitors</span><span>Other visit locations</span>
+</div>
+        <p class="note">Each browser counts once at its first known location in this period.
+          Other cities show visits only. Select a city to zoom in.
+          Estimated locations use <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a> city centres.
+          Map by <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a>.</p>
       </section>
       <section>
         <div class="heading">
