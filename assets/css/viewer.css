@@ -48,8 +48,12 @@ button:disabled { opacity: .6; cursor: wait; }
 #access h1 { margin-top: 10px; }
 #access p { margin: 6px 0 26px; }
 label { font-size: 14px; font-weight: 600; }
-input { width: 100%; margin: 6px 0 16px; border-color: var(--muted); }
-form button { width: 100%; background: var(--accent); color: var(--paper); padding: 11px; border: none; }
+.password-field { display: flex; margin: 6px 0 16px; border: 1px solid var(--muted); border-radius: 7px; }
+.password-field:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+#password { flex: 1; min-width: 0; border: 0; outline: none; }
+#password::-ms-reveal { display: none; }
+#toggle-password { min-width: 72px; min-height: 44px; color: var(--accent); border: 0; }
+form button[type=submit] { width: 100%; background: var(--accent); color: var(--paper); padding: 11px; border: none; }
 #error { text-align: center; color: var(--accent); }
 #metrics { display: grid; grid-template-columns: repeat(4, 1fr); border-block: 1px solid var(--line); padding: 20px 0; gap: 16px; }
 strong { display: block; color: var(--ink); font-size: 29px; overflow-wrap: anywhere; }
