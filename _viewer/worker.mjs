@@ -3,7 +3,7 @@ import { isIP } from 'node:net';
 
 const origin = 'https://yaoweihu.github.io';
 const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Chicago' });
-const pageSize = 50;
+const pageSize = 10;
 const headers = {
   'Access-Control-Allow-Origin': origin,
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -58,7 +58,7 @@ async function collect(request, { DB, IP_SECRET }) {
   if (visitor) {
     // Preserve the existing secret binding, but never hash an IP for visitor counts.
     const digest = scope => createHmac('sha256', IP_SECRET).update(scope + ':' + visitor).digest('hex');
-    const weekly = digest('map');
+    const mapId = digest('map');
     const lat = coordinate(latitude, 90);
     const lng = coordinate(longitude, 180);
     const located = lat !== null && lng !== null;
@@ -67,15 +67,26 @@ async function collect(request, { DB, IP_SECRET }) {
       DB.prepare('INSERT OR IGNORE INTO browser_visitors VALUES (?)').bind(digest('lifetime')),
       DB.prepare(`INSERT INTO browser_daily VALUES (?, ?, 1)
         ON CONFLICT(day) DO UPDATE SET visitors = visitors + (NOT EXISTS
-          (SELECT 1 FROM browser_days WHERE day = ? AND fingerprint = ?))`).bind(day, now, day, weekly),
+          (SELECT 1 FROM browser_days WHERE day = ? AND fingerprint = ?))`).bind(day, now, day, mapId),
       DB.prepare(`INSERT INTO browser_days (day, fingerprint, country, region, city, lat, lng)
         VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(day, fingerprint) DO UPDATE SET
         country = excluded.country, region = excluded.region, city = excluded.city,
         lat = excluded.lat, lng = excluded.lng
         WHERE browser_days.lat IS NULL AND excluded.lat IS NOT NULL`)
-        .bind(day, weekly, country || null, region || null, city || null,
+        .bind(day, mapId, country || null, region || null, city || null,
           located ? lat : null, located ? lng : null),
     );
+    if (located) {
+      // Record a browser's first known city only. Its membership survives weekly cleanup.
+      writes.push(
+        DB.prepare(`INSERT INTO city_totals
+          SELECT ?, ?, ?, ?, ?, 1 WHERE NOT EXISTS (
+            SELECT 1 FROM mapped_browsers WHERE fingerprint = ?
+          ) ON CONFLICT DO UPDATE SET visitors = visitors + 1`)
+          .bind(country || '', region || '', city || '', lat, lng, mapId),
+        DB.prepare('INSERT OR IGNORE INTO mapped_browsers VALUES (?)').bind(mapId),
+      );
+    }
   }
   await DB.batch(writes);
   return empty(204);
@@ -109,7 +120,7 @@ async function report(request, { DB, VIEWER_TOKEN, STATS_LIMIT }, params) {
   if (!/^\d{4}-\d\d-\d\d$/.test(day) || day < start || day > today
       || !Number.isSafeInteger(before) || before <= 0) return empty(400);
 
-  const [totals, daily, visits, weekMap, dayMap, tracking] = await DB.batch([
+  const [totals, daily, visits, weekMap, dayMap, tracking, allMap] = await DB.batch([
     DB.prepare(`SELECT COALESCE(SUM(views), 0) AS views,
       (SELECT COUNT(*) FROM browser_visitors) AS visitors FROM daily`),
     DB.prepare(`SELECT d.day, d.views, COALESCE(b.visitors, 0) AS visitors FROM daily d
@@ -119,11 +130,20 @@ async function report(request, { DB, VIEWER_TOKEN, STATS_LIMIT }, params) {
     locations(DB, start, today),
     locations(DB, day, day),
     DB.prepare('SELECT MIN(first_at) AS started FROM browser_daily'),
+    DB.prepare(`SELECT country, region, city,
+      ROUND(SUM(lat * visitors) / SUM(visitors), 1) AS lat,
+      ROUND(SUM(lng * visitors) / SUM(visitors), 1) AS lng, SUM(visitors) AS visitors
+      FROM city_totals GROUP BY country, region, city,
+        CASE WHEN city = '' THEN lat END, CASE WHEN city = '' THEN lng END
+      ORDER BY visitors DESC, country, city`),
   ]);
+  const all = allMap.results;
+  const missing = totals.results[0].visitors - all.reduce((n, place) => n + place.visitors, 0);
+  if (missing > 0) all.push({ country: null, region: null, city: null, lat: null, lng: null, visitors: missing });
   const rows = visits.results.slice(0, pageSize);
   return Response.json({
-    totals: totals.results[0], daily: daily.results, today, start, day, rows,
-    locations: { week: weekMap.results, day: dayMap.results },
+    totals: totals.results[0], daily: daily.results, today, start, day, rows, pageSize,
+    locations: { all, week: weekMap.results, day: dayMap.results },
     visitorStart: tracking.results[0].started,
     next: visits.results.length > pageSize ? rows.at(-1).id : null,
   }, { headers });

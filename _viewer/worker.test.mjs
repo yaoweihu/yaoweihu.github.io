@@ -93,19 +93,28 @@ test('Chicago midnight, repeated visits, DST, seven-day expiry and all-time coun
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM visits').get().n, 0);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM browser_days').get().n, 0);
   assert.equal((await (await stats()).json()).locations.week.length, 0);
-  await visit();
-  assert.deepEqual((await (await stats()).json()).totals, { views: 5, visitors: 2 });
+  await visit('192.0.2.2', '/', first, { city: 'Paris', latitude: 48.9, longitude: 2.3 });
+  const later = await (await stats()).json();
+  assert.deepEqual(later.totals, { views: 5, visitors: 2 });
+  assert.deepEqual(later.locations.all, data.locations.week);
+  assert.equal(later.locations.week[0].city, 'Paris');
 });
 
 test('paging does not duplicate rows when another view arrives', async () => {
   const { visit, stats } = setup();
-  for (let i = 0; i < 51; i++) await visit();
+  for (let i = 0; i < 21; i++) await visit();
   const first = await (await stats()).json();
-  assert.equal(first.rows.length, 50);
+  assert.equal(first.rows.length, 10);
+  assert.equal(first.pageSize, 10);
   await visit();
-  const last = await (await stats('?before=' + first.next)).json();
+  const middle = await (await stats('?before=' + first.next)).json();
+  assert.equal(middle.rows.length, 10);
+  assert.equal(middle.rows[0].id, 11);
+  const last = await (await stats('?before=' + middle.next)).json();
   assert.deepEqual(last.rows.map(r => r.id), [1]);
   assert.equal(last.next, null);
+  const previous = await (await stats('?before=' + (first.rows[0].id + 1))).json();
+  assert.deepEqual(previous.rows, first.rows);
 });
 
 test('changing IP does not split a browser, shared IP does not merge browsers', async () => {
@@ -139,9 +148,25 @@ test('weekly map counts once across days, uses first available location and repo
   assert.equal(data.visitorStart, now - 86400000);
   assert.deepEqual(data.locations.week.map(p => p.city), [null, 'Chicago']);
   assert.deepEqual(data.locations.day.map(p => p.city), [null, 'Tokyo']);
+  assert.deepEqual(data.locations.all.map(p => p.city), ['Chicago', null]);
   assert.equal(data.locations.week[0].lat, null);
   assert.equal(data.locations.week[0].lng, null);
   assert.equal((await (await stats('?day=2026-12-22')).json()).locations.day.length, 1);
+});
+
+test('all-time map backfills once on upgrade and keeps the first available location', async () => {
+  const { db, stats } = setup();
+  db.exec(`INSERT INTO browser_visitors VALUES ('a'), ('b'), ('c');
+    INSERT INTO browser_days VALUES
+    ('2026-12-17', 'x', null, null, null, null, null),
+    ('2026-12-18', 'x', 'US', 'Illinois', 'Chicago', 41.9, -87.6),
+    ('2026-12-19', 'x', 'JP', null, 'Tokyo', 35.7, 139.7),
+    ('2026-12-19', 'y', 'US', 'Illinois', 'Chicago', 41.9, -87.6);`);
+  const schema = readFileSync(new URL('schema.sql', import.meta.url), 'utf8');
+  db.exec(schema);
+  db.exec(schema);
+  const { locations } = await (await stats()).json();
+  assert.deepEqual(locations.all.map(p => [p.city, p.visitors]), [['Chicago', 2], [null, 1]]);
 });
 
 test('old IP counters never enter the new counts and cached scripts only add views', async () => {
