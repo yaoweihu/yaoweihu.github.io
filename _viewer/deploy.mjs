@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
+import { viewerToken } from '../assets/js/viewer-password.js';
 
 process.chdir(import.meta.dirname);
 process.env.WRANGLER_HIDE_BANNER = 'true';
@@ -52,13 +53,14 @@ if (!api) throw new Error('Check the workers.dev subdomain and retry deployment.
 const existing = json('secret', 'list', '--config', file).map(secret => secret.name);
 const secrets = {};
 const keyDir = resolve(homedir(), '.config', 'yaoweihu-viewer');
-const keyFile = resolve(keyDir, 'viewer-key.txt');
+const keyFile = resolve(keyDir, 'viewer-password.txt');
 const pendingKey = keyFile + '.pending';
 if (!existing.includes('IP_SECRET')) secrets.IP_SECRET = randomBytes(32).toString('hex');
 if (!existing.includes('VIEWER_TOKEN') || process.argv.includes('--rotate-key')) {
-  secrets.VIEWER_TOKEN = randomBytes(32).toString('hex');
+  const password = randomBytes(24).toString('base64url');
+  secrets.VIEWER_TOKEN = await viewerToken(password);
   mkdirSync(keyDir, { recursive: true, mode: 0o700 });
-  writeFileSync(pendingKey, secrets.VIEWER_TOKEN + '\n', { mode: 0o600, flag: 'wx' });
+  writeFileSync(pendingKey, password + '\n', { mode: 0o600, flag: 'wx' });
 }
 if (Object.keys(secrets).length) {
   wrangler(['secret', 'bulk', '--config', file], {
@@ -66,7 +68,7 @@ if (Object.keys(secrets).length) {
   });
   if (secrets.VIEWER_TOKEN) {
     renameSync(pendingKey, keyFile);
-    console.log('Private viewer key saved to ' + keyFile);
+    console.log('Initial viewer password saved to ' + keyFile);
   }
 }
 const site = readFileSync('../_config.yml', 'utf8');

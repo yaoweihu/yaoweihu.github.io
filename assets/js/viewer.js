@@ -1,3 +1,5 @@
+import { viewerToken } from './viewer-password.js';
+
 (() => {
   const el = id => document.getElementById(id);
   const api = document.body.dataset.api;
@@ -106,7 +108,9 @@
       });
       if (response.status === 401) {
         signOut();
-        el('error').textContent = 'Invalid viewer key. Please try again.';
+        el('error').textContent = 'Incorrect password. Please try again.';
+      } else if (response.status === 429) {
+        el('error').textContent = 'Too many requests. Wait a minute and try again.';
       } else if (response.status === 400 && day) {
         return load();
       } else if (response.ok) {
@@ -122,11 +126,25 @@
     }
   }
 
-  el('login').onsubmit = event => {
+  el('login').onsubmit = async event => {
     event.preventDefault();
-    token = el('key').value.trim();
-    el('key').value = '';
-    load();
+    const submit = el('login').querySelector('button');
+    submit.disabled = true;
+    el('error').textContent = '';
+    controller = new AbortController();
+    const { signal } = controller;
+    try {
+      const pending = viewerToken(el('password').value);
+      el('password').value = '';
+      const result = await pending;
+      if (signal.aborted) return;
+      token = result;
+      await load();
+    } catch {
+      el('error').textContent = 'Could not sign in. Please use a browser with Web Crypto support.';
+    } finally {
+      submit.disabled = false;
+    }
   };
   el('logout').onclick = signOut;
   el('refresh').onclick = () => load(selected);

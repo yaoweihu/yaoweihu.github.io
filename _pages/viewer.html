@@ -15,7 +15,7 @@ sitemap: false
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' {{ site.viewer_api | escape }}; base-uri 'none'; form-action 'none'">
   <title>Visitor analytics · {{ site.title }}</title>
   <link rel="stylesheet" href="{{ '/assets/css/viewer.css' | relative_url }}">
-  <script defer src="{{ '/assets/js/viewer.js' | relative_url }}"></script>
+  <script type="module" src="{{ '/assets/js/viewer.js' | relative_url }}?v=2"></script>
 </head>
 <body data-api="{{ site.viewer_api | escape }}">
   <header>
@@ -29,10 +29,10 @@ sitemap: false
       </svg>
       <h1>Visitor analytics</h1>
       {% if site.viewer_api != blank %}
-      <p>Enter your private key to view traffic for yaoweihu.github.io.</p>
+      <p>Sign in to view traffic for yaoweihu.github.io.</p>
       <form id="login">
-        <label for="key">Viewer key</label>
-        <input type="password" id="key" required autocomplete="off" spellcheck="false">
+        <label for="password">Password</label>
+        <input type="password" id="password" required autocomplete="current-password" spellcheck="false">
         <button type="submit">View analytics</button>
       </form>
       <noscript>Enable JavaScript to view analytics.</noscript>

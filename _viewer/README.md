@@ -1,16 +1,20 @@
 # 网站访问统计
 
-GitHub Pages 继续托管静态网站。Cloudflare Worker 负责接收访问请求、验证查看密钥，并从 D1 读取统计。查看页地址为 `https://yaoweihu.github.io/viewer/`，不在导航栏或站点地图中列出。页面本身公开，数据需要密钥才能读取。
+GitHub Pages 继续托管静态网站。Cloudflare Worker 负责接收访问请求、验证登录凭证，并从 D1 读取统计。查看页地址为 `https://yaoweihu.github.io/viewer/`，不在导航栏或站点地图中列出。页面本身公开，数据需要密码才能读取。
 
 ## 首次启用
 
 1. 准备 Node.js 22.13 或更新版本、npm 和自己的 Cloudflare 账号。确认账号里的 `yaoweihu-viewer` Worker 和同名 D1 数据库可用于本站。脚本会部署到这些名称，复用已有数据库。
 2. 在仓库根目录的私人终端执行 `node _viewer/deploy.mjs`，按提示登录。如果账号还没有 workers.dev 子域名，按提示设置。多个账号时可先设置 `CLOUDFLARE_ACCOUNT_ID` 指定目标账号。
-3. 脚本会建表，部署 Worker 和定时清理任务，生成两把独立的密钥，并把公开的 Worker 地址写入 `_config.yml`。首次部署或轮换时，脚本会把查看密钥写入本机的 `~/.config/yaoweihu-viewer/viewer-key.txt`（仅当前用户可读写）。建议将密钥保存到密码管理器。请勿把密钥写入网站、仓库或 CI 日志。
+3. 脚本会建表，部署 Worker 和定时清理任务，生成两把独立的密钥，并把公开的 Worker 地址写入 `_config.yml`。首次部署时，脚本会生成随机初始密码，写入本机的 `~/.config/yaoweihu-viewer/viewer-password.txt`。请勿把密码或密钥写入网站、仓库或 CI 日志。
 4. 检查并提交网站改动（包括更新后的 `_config.yml`），推送至 `master`。仓库的部署工作流会构建 GitHub Pages。脚本本身不会提交或推送网站。
-5. 部署完成后，用未启用防跟踪的浏览器访问公开页面，再前往 `/viewer/` 输入查看密钥核对当天记录。选择日期切换明细。当天第一页在标签页可见时每分钟刷新，也可手动刷新。
+5. 部署完成后，用未启用防跟踪的浏览器访问公开页面，再前往 `/viewer/` 输入密码核对当天记录。选择日期切换明细。当天第一页在标签页可见时每分钟刷新，也可手动刷新。
 
-以后更新 Worker 时重新运行同一命令。要重置查看密钥，执行 `node _viewer/deploy.mjs --rotate-key`。不要重置 `IP_SECRET`，否则历史访客会被重复计入累计独立 IP。浏览器只在当前页面内存中保存查看密钥，刷新网页后需重新输入。
+## 设置或更改密码
+
+在已登录本项目 Cloudflare 账号的私人终端运行 `node _viewer/set-password.mjs`，按提示输入两次新密码。输入不会回显。修改会立即替换 Worker 上的 `VIEWER_TOKEN`，不会把新密码写入文件。全角和半角标点不同，前后空格也会保留。浏览器和设置命令使用同一套 PBKDF2 参数生成登录凭证，凭证和密码一样需要保密。统计查询按来源 IP 限流，超限后请等一分钟再试。
+
+以后更新 Worker 时运行 `node _viewer/deploy.mjs` 会保留已有密码。如需重新生成随机密码，可加 `--rotate-key`。请勿重置 `IP_SECRET`，否则历史访客会被重复计入累计独立 IP。
 
 ## 统计口径和隐私
 

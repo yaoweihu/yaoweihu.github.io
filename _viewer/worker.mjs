@@ -46,7 +46,9 @@ async function collect(request, { DB, IP_SECRET }) {
   return empty(204);
 }
 
-async function report(request, { DB, VIEWER_TOKEN }, params) {
+async function report(request, { DB, VIEWER_TOKEN, STATS_LIMIT }, params) {
+  const ip = request.headers.get('CF-Connecting-IP');
+  if (!ip || !(await STATS_LIMIT.limit({ key: ip })).success) return empty(429);
   const encoder = new TextEncoder();
   const actual = encoder.encode(request.headers.get('Authorization') || '');
   const expected = encoder.encode('Bearer ' + VIEWER_TOKEN);
