@@ -9,7 +9,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://yaoweihu-viewer.yaoweihu.workers.dev; base-uri 'none'; form-action 'none'">
   <title>Visitor analytics · Yaowei Hu</title>
   <link rel="stylesheet" href="/assets/css/viewer.css">
-  <script defer src="/assets/js/viewer.js"></script>
+  <script type="module" src="/assets/js/viewer.js?v=2"></script>
 </head>
 <body data-api="https://yaoweihu-viewer.yaoweihu.workers.dev">
   <header>
@@ -23,10 +23,10 @@
       </svg>
       <h1>Visitor analytics</h1>
       
-      <p>Enter your private key to view traffic for yaoweihu.github.io.</p>
+      <p>Sign in to view traffic for yaoweihu.github.io.</p>
       <form id="login">
-        <label for="key">Viewer key</label>
-        <input type="password" id="key" required autocomplete="off" spellcheck="false">
+        <label for="password">Password</label>
+        <input type="password" id="password" required autocomplete="current-password" spellcheck="false">
         <button type="submit">View analytics</button>
       </form>
       <noscript>Enable JavaScript to view analytics.</noscript>
