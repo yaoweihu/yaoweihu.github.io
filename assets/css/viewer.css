@@ -68,7 +68,8 @@ strong { display: block; color: var(--ink); font-size: 29px; overflow-wrap: anyw
 table { width: 100%; text-align: left; border-collapse: collapse; }
 td, th { border-bottom: 1px solid var(--line); padding: 11px 10px 11px 0; }
 td:first-child { white-space: nowrap; }
-td:nth-child(2), td:last-child { font-family: monospace; overflow-wrap: anywhere; max-width: 240px; }
+td:nth-child(2) { font-family: monospace; overflow-wrap: anywhere; max-width: 240px; }
+td:last-child, th:last-child { text-align: right; }
 #date { scroll-margin-top: 16px; }
 #pager:not([hidden]) { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 16px; }
 #pager button { min-width: 88px; }
@@ -92,7 +93,8 @@ td:nth-child(2), td:last-child { font-family: monospace; overflow-wrap: anywhere
   td:nth-child(3), td:nth-child(4) { grid-column: 1 / -1; color: var(--muted); }
   td:nth-child(3)::before { content: 'Country · '; }
   td:nth-child(4)::before { content: 'City · '; }
-  td:last-child { grid-column: 1 / -1; color: var(--accent); max-width: none; }
+  td:last-child { grid-column: 1 / -1; text-align: left; color: var(--accent); }
+  td:last-child::before { content: 'Views · '; }
 }
 
 /* Visitor map */

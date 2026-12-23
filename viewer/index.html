@@ -8,8 +8,8 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://yaoweihu-viewer.yaoweihu.workers.dev; base-uri 'none'; form-action 'none'">
   <title>Visitor analytics · Yaowei Hu</title>
-  <link rel="stylesheet" href="/assets/css/viewer.css?v=5">
-  <script type="module" src="/assets/js/viewer.js?v=5"></script>
+  <link rel="stylesheet" href="/assets/css/viewer.css?v=6">
+  <script type="module" src="/assets/js/viewer.js?v=6"></script>
 </head>
 <body data-api="https://yaoweihu-viewer.yaoweihu.workers.dev">
   <header>
@@ -86,7 +86,7 @@
 <span>Views</span><span>Unique visitors</span>
 </div>
         </div>
-        <div id="days" aria-label="Choose a day to see its page views"></div>
+        <div id="days" aria-label="Choose a day to see its visits"></div>
       </section>
       <section>
         <div class="heading">
@@ -96,24 +96,25 @@
         <div id="details">
           <table>
             <thead><tr>
-<th>Time</th>
+<th>Started</th>
 <th>IP address</th>
 <th>Country</th>
 <th>City</th>
-<th>Page</th>
+<th>Views</th>
 </tr></thead>
             <tbody id="rows"></tbody>
           </table>
-          <p id="empty" hidden>No page views on this day.</p>
+          <p id="empty" hidden>No visits started on this day.</p>
         </div>
-        <nav id="pager" aria-label="Page views" hidden>
+        <nav id="pager" aria-label="Visit history" hidden>
           <button id="previous" type="button">Previous</button>
           <span id="page-number" aria-live="polite"></span>
           <button id="next" type="button">Next</button>
         </nav>
       </section>
-      <p class="note">Each page load counts as a view. Changing browsers or clearing site data can count you again.
-        Individual records are kept for seven calendar days.</p>
+      <p class="note">Each row is one visit, listed by its start time and initial IP.
+        A new visit starts after 30 minutes without a page load. Each page load still counts as a view.
+        Visit records are kept for seven calendar days.</p>
     </div>
   </main>
 </body>

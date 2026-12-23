@@ -120,8 +120,10 @@
 
           <article>
             
-<p>To understand site traffic, I use Cloudflare to record the time, page path, IP address and
-approximate country and city of each page view. I keep these details in a private database
+<p>To understand site traffic, I use Cloudflare to count page loads and group them into visits.
+I record the first and last page load times, initial IP address, approximate country and city,
+page count and a browser ID digest for each visit. After 30 minutes of inactivity, the next page
+load starts a new visit. My counter does not record page paths. I keep visit details in a private database
 for the current day and the previous six days in Chicago time. The private visitor map uses
 approximate IP-based locations for the same period, with coordinates rounded to 0.1 degrees.
 For the all-time map, I keep cumulative counts by location and a separate set of browser ID
