@@ -8,8 +8,8 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://yaoweihu-viewer.yaoweihu.workers.dev; base-uri 'none'; form-action 'none'">
   <title>Visitor analytics · Yaowei Hu</title>
-  <link rel="stylesheet" href="/assets/css/viewer.css">
-  <script type="module" src="/assets/js/viewer.js?v=2"></script>
+  <link rel="stylesheet" href="/assets/css/viewer.css?v=3">
+  <script type="module" src="/assets/js/viewer.js?v=3"></script>
 </head>
 <body data-api="https://yaoweihu-viewer.yaoweihu.workers.dev">
   <header>
@@ -26,7 +26,10 @@
       <p>Sign in to view traffic for yaoweihu.github.io.</p>
       <form id="login">
         <label for="password">Password</label>
-        <input type="password" id="password" required autocomplete="current-password" spellcheck="false">
+        <div class="password-field">
+          <input type="password" id="password" required autocomplete="current-password" spellcheck="false" autocapitalize="none" autocorrect="off">
+          <button type="button" id="toggle-password" aria-controls="password" aria-label="Show password">Show</button>
+        </div>
         <button type="submit">View analytics</button>
       </form>
       <noscript>Enable JavaScript to view analytics.</noscript>

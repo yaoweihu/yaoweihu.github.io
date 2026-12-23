@@ -4,6 +4,18 @@ import { viewerToken } from './viewer-password.js';
   const el = id => document.getElementById(id);
   const api = document.body.dataset.api;
   if (!api) return;
+  const password = el('password');
+  const toggle = el('toggle-password');
+  const submit = el('login').querySelector('button[type="submit"]');
+  function showPassword(visible) {
+    password.type = visible ? 'text' : 'password';
+    toggle.textContent = visible ? 'Hide' : 'Show';
+    toggle.setAttribute('aria-label', toggle.textContent + ' password');
+  }
+  toggle.onclick = event => {
+    showPassword(password.type === 'password');
+    if (event.detail) password.focus();
+  };
   const time = new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/Chicago', timeStyle: 'medium', hour12: false,
   });
@@ -24,6 +36,7 @@ import { viewerToken } from './viewer-password.js';
     }
     el('access').hidden = false;
     el('login').reset();
+    showPassword(false);
   }
 
   function drawWeek(data) {
@@ -97,7 +110,7 @@ import { viewerToken } from './viewer-password.js';
     controller = new AbortController();
     const { signal } = controller;
     el('error').textContent = '';
-    el('more').disabled = el('login').querySelector('button').disabled = true;
+    el('more').disabled = submit.disabled = true;
     const url = new URL(api + '/stats');
     if (day) url.searchParams.set('day', day);
     if (before) url.searchParams.set('before', before);
@@ -122,20 +135,20 @@ import { viewerToken } from './viewer-password.js';
     } catch {
       if (!signal.aborted) el('error').textContent = 'Could not load analytics. Check your connection and try again.';
     } finally {
-      if (signal === controller.signal) el('more').disabled = el('login').querySelector('button').disabled = false;
+      if (signal === controller.signal) el('more').disabled = submit.disabled = false;
     }
   }
 
   el('login').onsubmit = async event => {
     event.preventDefault();
-    const submit = el('login').querySelector('button');
+    showPassword(false);
     submit.disabled = true;
     el('error').textContent = '';
     controller = new AbortController();
     const { signal } = controller;
     try {
-      const pending = viewerToken(el('password').value);
-      el('password').value = '';
+      const pending = viewerToken(password.value);
+      password.value = '';
       const result = await pending;
       if (signal.aborted) return;
       token = result;
