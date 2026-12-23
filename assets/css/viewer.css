@@ -69,7 +69,11 @@ table { width: 100%; text-align: left; border-collapse: collapse; }
 td, th { border-bottom: 1px solid var(--line); padding: 11px 10px 11px 0; }
 td:first-child { white-space: nowrap; }
 td:nth-child(2), td:last-child { font-family: monospace; overflow-wrap: anywhere; max-width: 240px; }
-#more { margin-top: 14px; }
+#date { scroll-margin-top: 16px; }
+#pager:not([hidden]) { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 16px; }
+#pager button { min-width: 88px; }
+#pager button:disabled { cursor: default; opacity: .45; }
+#page-number { color: var(--muted); font-size: 14px; }
 @media (max-width: 640px) {
   body { padding-inline: 16px; }
   header { height: 58px; margin-bottom: 22px; }

@@ -42,8 +42,9 @@ export function visitorMap(countryName) {
   map.onlostpointercapture = () => { drag = null; };
 
   function draw() {
-    el('map-week').setAttribute('aria-pressed', period === 'week');
-    el('map-day').setAttribute('aria-pressed', period === 'day');
+    for (const range of ['all', 'week', 'day']) {
+      el('map-' + range).setAttribute('aria-pressed', period === range);
+    }
     const points = locations[period];
     const total = points.reduce((sum, point) => sum + point.visitors, 0);
     el('map-total').textContent = format(total) + (total === 1 ? ' unique visitor' : ' unique visitors');
@@ -90,6 +91,7 @@ export function visitorMap(countryName) {
     move(1);
     draw();
   }
+  el('map-all').onclick = () => select('all');
   el('map-week').onclick = () => select('week');
   el('map-day').onclick = () => select('day');
 

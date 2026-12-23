@@ -8,8 +8,8 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://yaoweihu-viewer.yaoweihu.workers.dev; base-uri 'none'; form-action 'none'">
   <title>Visitor analytics · Yaowei Hu</title>
-  <link rel="stylesheet" href="/assets/css/viewer.css?v=4">
-  <script type="module" src="/assets/js/viewer.js?v=4"></script>
+  <link rel="stylesheet" href="/assets/css/viewer.css?v=5">
+  <script type="module" src="/assets/js/viewer.js?v=5"></script>
 </head>
 <body data-api="https://yaoweihu-viewer.yaoweihu.workers.dev">
   <header>
@@ -57,6 +57,7 @@
         <div class="heading">
           <h2 id="map-title">Visitor map</h2>
           <div class="range">
+            <button id="map-all" aria-pressed="false">All time</button>
             <button id="map-week" aria-pressed="true">Last 7 days</button>
             <button id="map-day" aria-pressed="false">Today</button>
           </div>
@@ -104,8 +105,12 @@
             <tbody id="rows"></tbody>
           </table>
           <p id="empty" hidden>No page views on this day.</p>
-          <button id="more" hidden>Load more</button>
         </div>
+        <nav id="pager" aria-label="Page views" hidden>
+          <button id="previous" type="button">Previous</button>
+          <span id="page-number" aria-live="polite"></span>
+          <button id="next" type="button">Next</button>
+        </nav>
       </section>
       <p class="note">Each page load counts as a view. Changing browsers or clearing site data can count you again.
         Individual records are kept for seven calendar days.</p>
