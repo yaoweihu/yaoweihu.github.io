@@ -5,6 +5,10 @@ import { readFileSync } from 'node:fs';
 import worker from './worker.mjs';
 import { viewerToken } from '../assets/js/viewer-password.js';
 
+const first = '12345678-abcd-4567-8123-123456789abc';
+const second = '87654321-abcd-4567-8123-123456789abc';
+const chicago = { country: 'US', city: 'Chicago', region: 'Illinois', latitude: '41.881', longitude: '-87.62' };
+
 function setup() {
   const db = new DatabaseSync(':memory:');
   db.exec(readFileSync(new URL('schema.sql', import.meta.url), 'utf8'));
@@ -23,15 +27,17 @@ function setup() {
   const env = { DB, IP_SECRET: 'i'.repeat(64), VIEWER_TOKEN: 'v'.repeat(64),
     STATS_LIMIT: { limit: async () => ({ success: true }) } };
   const origin = 'https://yaoweihu.github.io';
-  function request(path, headers = {}, body) {
+  function request(path, headers = {}, body, location) {
     const req = new Request('https://example.org' + path, {
       method: body ? 'POST' : 'GET', headers: { origin, 'CF-Connecting-IP': '192.0.2.1', ...headers }, body,
     });
-    req.cf = { country: 'US', city: 'Chicago' };
+    req.cf = location;
     return worker.fetch(req, env);
   }
-  const visit = (ip = '192.0.2.1', path = '/') => request('/visit',
-    { 'CF-Connecting-IP': ip, 'Content-Length': Buffer.byteLength(path) }, path);
+  function visit(ip = '192.0.2.1', path = '/', visitor = first, location = chicago) {
+    const body = visitor === null ? path : JSON.stringify({ path, visitor });
+    return request('/visit', { 'CF-Connecting-IP': ip, 'Content-Length': Buffer.byteLength(body) }, body, location);
+  }
   const stats = (query = '') => request('/stats' + query, { Authorization: 'Bearer ' + env.VIEWER_TOKEN });
   return { db, env, request, visit, stats };
 }
@@ -68,7 +74,7 @@ test('Chicago midnight, repeated visits, DST, seven-day expiry and all-time coun
   current += 1000;
   await visit();
   await visit('192.0.2.1', '/cv/');
-  await visit('2001:db8::1');
+  await visit('2001:db8::1', '/', second);
   const data = await (await stats()).json();
   assert.deepEqual(data.totals, { views: 4, visitors: 2 });
   assert.deepEqual(data.daily, [
@@ -85,6 +91,8 @@ test('Chicago midnight, repeated visits, DST, seven-day expiry and all-time coun
   current += 86400000;
   await worker.scheduled({ scheduledTime: current }, env);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM visits').get().n, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM browser_days').get().n, 0);
+  assert.equal((await (await stats()).json()).locations.week.length, 0);
   await visit();
   assert.deepEqual((await (await stats()).json()).totals, { views: 5, visitors: 2 });
 });
@@ -98,4 +106,54 @@ test('paging does not duplicate rows when another view arrives', async () => {
   const last = await (await stats('?before=' + first.next)).json();
   assert.deepEqual(last.rows.map(r => r.id), [1]);
   assert.equal(last.next, null);
+});
+
+test('changing IP does not split a browser, shared IP does not merge browsers', async () => {
+  const { visit, stats } = setup();
+  await visit();
+  await visit('2001:db8::1', '/cv/');
+  await visit('2001:db8::2');
+  await visit('2001:db8::2', '/', second);
+  const data = await (await stats()).json();
+  assert.deepEqual(data.totals, { views: 4, visitors: 2 });
+  assert.equal(data.daily[0].visitors, 2);
+  assert.deepEqual(data.locations.week, [
+    { city: 'Chicago', region: 'Illinois', country: 'US', lat: 41.9, lng: -87.6, visitors: 2 },
+  ]);
+  assert.equal(data.rows[0].ip, '2001:db8::2');
+  assert(!JSON.stringify(data).includes(first));
+  assert(!JSON.stringify(data).includes('fingerprint'));
+});
+
+test('weekly map counts once across days, uses first available location and reports missing coordinates', async t => {
+  const { visit, stats } = setup();
+  let now = Date.parse('2026-12-22T18:00:00Z');
+  t.mock.method(Date, 'now', () => now);
+  await visit('192.0.2.5', '/', first, {});
+  await visit();
+  now += 86400000;
+  await visit('192.0.2.7', '/', first, { city: 'Tokyo', country: 'JP', latitude: '35.68', longitude: '139.7' });
+  await visit('192.0.2.7', '/', second, { latitude: '', longitude: '10' });
+  const data = await (await stats()).json();
+  assert.deepEqual(data.daily.map(d => d.visitors), [1, 2]);
+  assert.equal(data.visitorStart, now - 86400000);
+  assert.deepEqual(data.locations.week.map(p => p.city), [null, 'Chicago']);
+  assert.deepEqual(data.locations.day.map(p => p.city), [null, 'Tokyo']);
+  assert.equal(data.locations.week[0].lat, null);
+  assert.equal(data.locations.week[0].lng, null);
+  assert.equal((await (await stats('?day=2026-12-22')).json()).locations.day.length, 1);
+});
+
+test('old IP counters never enter the new counts and cached scripts only add views', async () => {
+  const { db, visit, stats } = setup();
+  const today = (await (await stats()).json()).today;
+  db.prepare('INSERT INTO daily VALUES (?, 12, 3)').run(today);
+  assert.equal((await visit('192.0.2.1', '/', 'bad-id')).status, 400);
+  await visit('192.0.2.1', '/', null);
+  const data = await (await stats()).json();
+  assert.equal(data.visitorStart, null);
+  assert.deepEqual(data.totals, { views: 13, visitors: 0 });
+  assert.deepEqual(data.locations.week, []);
+  await visit();
+  assert.deepEqual((await (await stats()).json()).daily, [{ day: today, views: 14, visitors: 1 }]);
 });

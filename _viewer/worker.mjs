@@ -22,28 +22,76 @@ function empty(status) {
   return new Response(null, { status, headers });
 }
 
+function coordinate(value, limit) {
+  if (value == null || String(value).trim() === '') return null;
+  const number = Number(value);
+  return Math.abs(number) <= limit ? Math.round(number * 10) / 10 : null;
+}
+
 async function collect(request, { DB, IP_SECRET }) {
   const ip = request.headers.get('CF-Connecting-IP');
   if (!ip || !isIP(ip) || !request.headers.get('Content-Type')?.startsWith('text/plain')
       || Number(request.headers.get('Content-Length') ?? Infinity) > 1024) return empty(400);
-  const path = await request.text();
-  if (!/^\/(?!\/|viewer(?:\/|$))[^?#\s]*$/.test(path)) return empty(400);
+  // Cached pages still submit a path alone. Count those views without inventing a visitor.
+  const body = await request.text();
+  let path = body, visitor;
+  if (body.startsWith('{')) {
+    try {
+      ({ path, visitor } = JSON.parse(body));
+    } catch {
+      return empty(400);
+    }
+    if (typeof visitor !== 'string' ||
+        !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(visitor)) return empty(400);
+  }
+  if (typeof path !== 'string' || !/^\/(?!\/|viewer(?:\/|$))[^?#\s]*$/.test(path)) return empty(400);
 
   const now = Date.now();
   const day = calendar.format(now);
-  const fingerprint = createHmac('sha256', IP_SECRET).update(ip).digest('hex');
-  const { country, city } = request.cf || {};
-  // D1 serializes the batch as one transaction. Check for today's IP before inserting.
-  await DB.batch([
-    DB.prepare('INSERT OR IGNORE INTO visitors VALUES (?)').bind(fingerprint),
-    DB.prepare(`INSERT INTO daily VALUES (?, 1, 1)
-      ON CONFLICT(day) DO UPDATE SET views = views + 1,
-        visitors = visitors + (NOT EXISTS (SELECT 1 FROM visits WHERE day = ? AND ip = ?))`)
-      .bind(day, day, ip),
+  const { country, region, city, latitude, longitude } = request.cf || {};
+  const writes = [
+    DB.prepare(`INSERT INTO daily (day, views, visitors) VALUES (?, 1, 0)
+      ON CONFLICT(day) DO UPDATE SET views = views + 1`).bind(day),
     DB.prepare(`INSERT INTO visits (day, visited_at, ip, country, city, path)
       VALUES (?, ?, ?, ?, ?, ?)`).bind(day, now, ip, country || null, city || null, path),
-  ]);
+  ];
+  if (visitor) {
+    // Preserve the existing secret binding, but never hash an IP for visitor counts.
+    const digest = scope => createHmac('sha256', IP_SECRET).update(scope + ':' + visitor).digest('hex');
+    const weekly = digest('map');
+    const lat = coordinate(latitude, 90);
+    const lng = coordinate(longitude, 180);
+    const located = lat !== null && lng !== null;
+    // D1 executes this batch atomically, including the check before inserting today's browser.
+    writes.push(
+      DB.prepare('INSERT OR IGNORE INTO browser_visitors VALUES (?)').bind(digest('lifetime')),
+      DB.prepare(`INSERT INTO browser_daily VALUES (?, ?, 1)
+        ON CONFLICT(day) DO UPDATE SET visitors = visitors + (NOT EXISTS
+          (SELECT 1 FROM browser_days WHERE day = ? AND fingerprint = ?))`).bind(day, now, day, weekly),
+      DB.prepare(`INSERT INTO browser_days (day, fingerprint, country, region, city, lat, lng)
+        VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(day, fingerprint) DO UPDATE SET
+        country = excluded.country, region = excluded.region, city = excluded.city,
+        lat = excluded.lat, lng = excluded.lng
+        WHERE browser_days.lat IS NULL AND excluded.lat IS NOT NULL`)
+        .bind(day, weekly, country || null, region || null, city || null,
+          located ? lat : null, located ? lng : null),
+    );
+  }
+  await DB.batch(writes);
   return empty(204);
+}
+
+// First mappable day per browser in this window. Only grouped locations leave D1.
+function locations(DB, start, end) {
+  return DB.prepare(`WITH ranked AS (
+    SELECT country, region, city, lat, lng,
+      ROW_NUMBER() OVER (PARTITION BY fingerprint ORDER BY lat IS NULL, day) AS position
+    FROM browser_days WHERE day BETWEEN ? AND ?
+  ) SELECT country, region, city, ROUND(AVG(lat), 1) AS lat, ROUND(AVG(lng), 1) AS lng,
+      COUNT(*) AS visitors FROM ranked WHERE position = 1
+    GROUP BY country, region, city, lat IS NULL, CASE WHEN city IS NULL THEN lat END,
+      CASE WHEN city IS NULL THEN lng END
+    ORDER BY visitors DESC, country, city`).bind(start, end);
 }
 
 async function report(request, { DB, VIEWER_TOKEN, STATS_LIMIT }, params) {
@@ -61,16 +109,22 @@ async function report(request, { DB, VIEWER_TOKEN, STATS_LIMIT }, params) {
   if (!/^\d{4}-\d\d-\d\d$/.test(day) || day < start || day > today
       || !Number.isSafeInteger(before) || before <= 0) return empty(400);
 
-  const [totals, daily, visits] = await DB.batch([
+  const [totals, daily, visits, weekMap, dayMap, tracking] = await DB.batch([
     DB.prepare(`SELECT COALESCE(SUM(views), 0) AS views,
-      (SELECT COUNT(*) FROM visitors) AS visitors FROM daily`),
-    DB.prepare('SELECT * FROM daily WHERE day >= ? ORDER BY day').bind(start),
+      (SELECT COUNT(*) FROM browser_visitors) AS visitors FROM daily`),
+    DB.prepare(`SELECT d.day, d.views, COALESCE(b.visitors, 0) AS visitors FROM daily d
+      LEFT JOIN browser_daily b ON b.day = d.day WHERE d.day >= ? ORDER BY d.day`).bind(start),
     DB.prepare(`SELECT id, visited_at, ip, country, city, path FROM visits
       WHERE day = ? AND id < ? ORDER BY id DESC LIMIT ?`).bind(day, before, pageSize + 1),
+    locations(DB, start, today),
+    locations(DB, day, day),
+    DB.prepare('SELECT MIN(first_at) AS started FROM browser_daily'),
   ]);
   const rows = visits.results.slice(0, pageSize);
   return Response.json({
     totals: totals.results[0], daily: daily.results, today, start, day, rows,
+    locations: { week: weekMap.results, day: dayMap.results },
+    visitorStart: tracking.results[0].started,
     next: visits.results.length > pageSize ? rows.at(-1).id : null,
   }, { headers });
 }
@@ -87,7 +141,10 @@ export default {
   },
 
   async scheduled(event, { DB }) {
-    await DB.prepare('DELETE FROM visits WHERE day < ?')
-      .bind(oldestDay(calendar.format(event.scheduledTime))).run();
+    const start = oldestDay(calendar.format(event.scheduledTime));
+    await DB.batch([
+      DB.prepare('DELETE FROM visits WHERE day < ?').bind(start),
+      DB.prepare('DELETE FROM browser_days WHERE day < ?').bind(start),
+    ]);
   },
 };

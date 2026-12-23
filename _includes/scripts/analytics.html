@@ -1,5 +1,5 @@
 {% if site.viewer_api != blank and page.skip_viewer != true and page.redirect != true %}
-  <script defer src="{{ '/assets/js/visit.js' | relative_url }}"
+  <script defer src="{{ '/assets/js/visit.js' | relative_url }}?v=2"
           data-api="{{ site.viewer_api | escape }}" data-path="{{ page.url | escape }}"></script>
 {% endif %}
 {%- if site.enable_google_analytics -%}

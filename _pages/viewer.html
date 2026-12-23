@@ -12,10 +12,10 @@ sitemap: false
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' {{ site.viewer_api | escape }}; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' {{ site.viewer_api | escape }}; base-uri 'none'; form-action 'none'">
   <title>Visitor analytics · {{ site.title }}</title>
-  <link rel="stylesheet" href="{{ '/assets/css/viewer.css' | relative_url }}?v=3">
-  <script type="module" src="{{ '/assets/js/viewer.js' | relative_url }}?v=3"></script>
+  <link rel="stylesheet" href="{{ '/assets/css/viewer.css' | relative_url }}?v=4">
+  <script type="module" src="{{ '/assets/js/viewer.js' | relative_url }}?v=4"></script>
 </head>
 <body data-api="{{ site.viewer_api | escape }}">
   <header>
@@ -52,14 +52,40 @@ sitemap: false
       <p class="note">Chicago time · Updated <span id="updated"></span></p>
       <section id="metrics" aria-label="Traffic summary">
         <div>All-time views<strong id="views"></strong></div>
-        <div>Unique IPs<strong id="visitors"></strong></div>
+        <div>Unique visitors<strong id="visitors"></strong></div>
         <div>Views today<strong id="today-views"></strong></div>
-        <div>Unique IPs today<strong id="today-visitors"></strong></div>
+        <div>Unique visitors today<strong id="today-visitors"></strong></div>
+      </section>
+      <p id="tracking" class="note"></p>
+      <section aria-labelledby="map-title">
+        <div class="heading">
+          <h2 id="map-title">Visitor map</h2>
+          <div class="range">
+            <button id="map-week" aria-pressed="true">Last 7 days</button>
+            <button id="map-day" aria-pressed="false">Today</button>
+          </div>
+        </div>
+        <div class="geography">
+          <div id="map">
+            <div id="world"><div id="pins"></div></div>
+            <div class="zoom">
+              <button id="zoom-in" aria-label="Zoom in">+</button>
+              <button id="zoom-out" aria-label="Zoom out">−</button>
+              <button id="reset-map">Reset</button>
+            </div>
+          </div>
+          <div class="places">
+            <div id="map-total" aria-live="polite"></div>
+            <div id="cities"></div>
+          </div>
+        </div>
+        <p class="note">Each browser counts once per period, at its first available approximate location.
+          Select a city to zoom in. Map by <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a>.</p>
       </section>
       <section>
         <div class="heading">
           <h2>Last 7 days</h2>
-          <div class="legend"><span>Views</span><span>Unique IPs</span></div>
+          <div class="legend"><span>Views</span><span>Unique visitors</span></div>
         </div>
         <div id="days" aria-label="Choose a day to see its page views"></div>
       </section>
@@ -77,8 +103,8 @@ sitemap: false
           <button id="more" hidden>Load more</button>
         </div>
       </section>
-      <p class="note">Each page load counts as a view. Unique IPs estimate visitors, who may share or change addresses.
-        Locations are approximate. Individual records are kept for seven calendar days.</p>
+      <p class="note">Each page load counts as a view. Changing browsers or clearing site data can count you again.
+        Individual records are kept for seven calendar days.</p>
     </div>
   </main>
 </body>
