@@ -84,7 +84,8 @@ import { visitorMap } from './viewer-map.js?v=5';
     el('today-visitors').textContent = count(today?.visitors || 0);
     const current = days.get(data.day);
     el('date').textContent = data.day;
-    el('summary').textContent = describe(data.day, current?.views || 0, current?.visitors || 0);
+    el('summary').textContent = count(data.visitCount) + (data.visitCount === 1 ? ' visit · ' : ' visits · ') +
+      describe(data.day, current?.views || 0, current?.visitors || 0);
     map.update(data);
   }
 
@@ -92,8 +93,7 @@ import { visitorMap } from './viewer-map.js?v=5';
     if (target === null) {
       drawWeek(data);
       el('updated').textContent = time.format(Date.now());
-      const views = data.daily.find(d => d.day === data.day)?.views || 0;
-      pageCount = Math.ceil(views / data.pageSize);
+      pageCount = Math.ceil(data.visitCount / data.pageSize);
       // Pin even the first page so new visits don't shift records while paging back.
       cursors = data.rows.length ? [data.rows[0].id + 1] : [];
     }
@@ -104,7 +104,7 @@ import { visitorMap } from './viewer-map.js?v=5';
     for (const visit of data.rows) {
       const country = countryName(visit.country);
       const row = el('rows').insertRow();
-      for (const value of [time.format(visit.visited_at), visit.ip, country, visit.city, visit.path]) {
+      for (const value of [time.format(visit.visited_at), visit.ip, country, visit.city, count(visit.views)]) {
         row.insertCell().textContent = value || '—';
       }
     }

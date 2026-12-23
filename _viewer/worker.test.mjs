@@ -35,7 +35,7 @@ function setup() {
     return worker.fetch(req, env);
   }
   function visit(ip = '192.0.2.1', path = '/', visitor = first, location = chicago) {
-    const body = visitor === null ? path : JSON.stringify({ path, visitor });
+    const body = visitor === null ? path : JSON.stringify(path ? { path, visitor } : { visitor });
     return request('/visit', { 'CF-Connecting-IP': ip, 'Content-Length': Buffer.byteLength(body) }, body, location);
   }
   const stats = (query = '') => request('/stats' + query, { Authorization: 'Bearer ' + env.VIEWER_TOKEN });
@@ -82,15 +82,18 @@ test('Chicago midnight, repeated visits, DST, seven-day expiry and all-time coun
     { day: '2026-03-08', views: 3, visitors: 2 },
   ]);
   assert.equal(data.rows[0].city, 'Chicago');
-  assert.equal(data.rows[1].path, '/cv/');
+  assert.equal(data.visitCount, 1);
+  const yesterday = await (await stats('?day=2026-03-07')).json();
+  assert.equal(yesterday.rows[0].views, 3);
+  assert.equal(yesterday.rows[0].path, undefined);
   current = Date.parse('2026-03-14T05:00:00Z');
   assert.equal((await stats('?day=2026-03-07')).status, 400);
   await worker.scheduled({ scheduledTime: current }, env);
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM visits').get().n, 3);
-  assert.equal((await (await stats('?day=2026-03-08')).json()).rows.length, 3);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM visit_sessions').get().n, 1);
+  assert.equal((await (await stats('?day=2026-03-08')).json()).rows.length, 1);
   current += 86400000;
   await worker.scheduled({ scheduledTime: current }, env);
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM visits').get().n, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM visit_sessions').get().n, 0);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM browser_days').get().n, 0);
   assert.equal((await (await stats()).json()).locations.week.length, 0);
   await visit('192.0.2.2', '/', first, { city: 'Paris', latitude: 48.9, longitude: 2.3 });
@@ -102,8 +105,9 @@ test('Chicago midnight, repeated visits, DST, seven-day expiry and all-time coun
 
 test('paging does not duplicate rows when another view arrives', async () => {
   const { visit, stats } = setup();
-  for (let i = 0; i < 21; i++) await visit();
+  for (let i = 0; i < 21; i++) await visit('192.0.2.1', '/', crypto.randomUUID());
   const first = await (await stats()).json();
+  assert.equal(first.visitCount, 21);
   assert.equal(first.rows.length, 10);
   assert.equal(first.pageSize, 10);
   await visit();
@@ -129,7 +133,8 @@ test('changing IP does not split a browser, shared IP does not merge browsers', 
   assert.deepEqual(data.locations.week, [
     { city: 'Chicago', region: 'Illinois', country: 'US', lat: 41.9, lng: -87.6, visitors: 2 },
   ]);
-  assert.equal(data.rows[0].ip, '2001:db8::2');
+  assert.equal(data.visitCount, 2);
+  assert.deepEqual(data.rows.map(r => [r.ip, r.views]), [['2001:db8::2', 1], ['192.0.2.1', 3]]);
   assert(!JSON.stringify(data).includes(first));
   assert(!JSON.stringify(data).includes('fingerprint'));
 });
@@ -181,4 +186,42 @@ test('old IP counters never enter the new counts and cached scripts only add vie
   assert.deepEqual(data.locations.week, []);
   await visit();
   assert.deepEqual((await (await stats()).json()).daily, [{ day: today, views: 14, visitors: 1 }]);
+});
+
+test('visits reset after 30 minutes of inactivity, without keeping paths', async t => {
+  const { db, visit, stats } = setup();
+  let now = Date.parse('2026-12-23T18:00:00Z');
+  t.mock.method(Date, 'now', () => now);
+  await visit('192.0.2.1', '');
+  now += 29 * 60000;
+  await visit('192.0.2.1', '/cv/');
+  now += 29 * 60000;
+  await visit('2001:db8::1', '');
+  now += 30 * 60000;
+  await visit('2001:db8::2', '');
+  const data = await (await stats()).json();
+  assert.deepEqual(data.totals, { views: 4, visitors: 1 });
+  assert.equal(data.visitCount, 2);
+  assert.deepEqual(data.rows.map(row => row.views), [1, 3]);
+  assert.equal(data.rows[1].ip, '192.0.2.1');
+  assert.equal(data.rows[0].visited_at, now);
+  assert(!JSON.stringify(data.rows).includes('path'));
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM visits').get().n, 0);
+});
+
+test('legacy records group by IP and time gap exactly once on redeploy', async () => {
+  const { db, stats } = setup();
+  const today = (await (await stats()).json()).today;
+  const insert = db.prepare('INSERT INTO visits (day, visited_at, ip, path) VALUES (?, ?, ?, ?)');
+  insert.run(today, 1, '192.0.2.1', '/');
+  insert.run(today, 2, '192.0.2.2', '/');
+  insert.run(today, 3, '192.0.2.1', '/cv/');
+  insert.run(today, 1800003, '192.0.2.1', '/');
+  const schema = readFileSync(new URL('schema.sql', import.meta.url), 'utf8');
+  db.exec(schema);
+  db.exec(schema);
+  const data = await (await stats()).json();
+  assert.equal(data.visitCount, 3);
+  assert.deepEqual(data.rows.map(row => row.views), [1, 1, 2]);
+  assert(!JSON.stringify(data.rows).includes('path'));
 });

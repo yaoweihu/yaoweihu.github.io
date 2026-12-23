@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS daily (
   visitors INTEGER NOT NULL DEFAULT 0
 ) WITHOUT ROWID;
 
+-- Read-only source for the previous page-level counter, expires after seven days.
 CREATE TABLE IF NOT EXISTS visits (
   id INTEGER PRIMARY KEY,
   day TEXT NOT NULL,
@@ -15,6 +16,42 @@ CREATE TABLE IF NOT EXISTS visits (
   path TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS visits_day ON visits(day);
+
+CREATE TABLE IF NOT EXISTS visit_sessions (
+  id INTEGER PRIMARY KEY,
+  day TEXT NOT NULL,
+  visited_at INTEGER NOT NULL,
+  last_seen INTEGER NOT NULL,
+  browser TEXT,
+  ip TEXT NOT NULL,
+  country TEXT,
+  city TEXT,
+  views INTEGER NOT NULL,
+  legacy_id INTEGER UNIQUE
+);
+CREATE INDEX IF NOT EXISTS sessions_day ON visit_sessions(day);
+CREATE INDEX IF NOT EXISTS sessions_browser ON visit_sessions(browser, last_seen);
+
+-- Legacy page rows have no browser ID. Estimate sessions from consecutive IP activity.
+WITH gaps AS (
+  SELECT id, ip, visited_at, visited_at - LAG(visited_at) OVER (
+    PARTITION BY ip ORDER BY visited_at, id
+  ) AS gap FROM visits
+), grouped AS (
+  SELECT *, SUM(CASE WHEN gap >= 1800000 THEN 1 ELSE 0 END) OVER (
+    PARTITION BY ip ORDER BY visited_at, id
+  ) AS group_id FROM gaps
+), sessions AS (
+  SELECT MIN(id) AS first_id, MIN(visited_at) AS started, MAX(visited_at) AS ended, COUNT(*) AS views
+  FROM grouped GROUP BY ip, group_id
+)
+INSERT INTO visit_sessions (day, visited_at, last_seen, ip, country, city, views, legacy_id)
+SELECT v.day, s.started, s.ended, v.ip, v.country, v.city, s.views, s.first_id
+FROM sessions s JOIN visits v ON v.id = s.first_id WHERE 1
+ORDER BY s.started, s.first_id
+ON CONFLICT(legacy_id) DO UPDATE SET
+  last_seen = MAX(visit_sessions.last_seen, excluded.last_seen),
+  views = MAX(visit_sessions.views, excluded.views);
 
 -- Use separate digests for lifetime and short-lived geographic records.
 CREATE TABLE IF NOT EXISTS browser_visitors (

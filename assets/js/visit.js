@@ -2,8 +2,7 @@
   if (location.origin !== 'https://yaoweihu.github.io' || navigator.doNotTrack === '1' ||
       navigator.globalPrivacyControl || document.prerendering) return;
 
-  // Use the build-time path so query strings and fragments stay private.
-  const { api, path } = document.currentScript.dataset;
+  const { api } = document.currentScript.dataset;
   function collect() {
     let visitor;
     try {
@@ -18,7 +17,7 @@
       return;
     }
     fetch(api + '/visit', {
-      method: 'POST', body: JSON.stringify({ path, visitor }), credentials: 'omit',
+      method: 'POST', body: JSON.stringify({ visitor }), credentials: 'omit',
       referrerPolicy: 'no-referrer', keepalive: true, redirect: 'error',
     }).catch(() => {});
   }

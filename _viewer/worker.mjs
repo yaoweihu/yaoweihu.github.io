@@ -4,6 +4,7 @@ import { isIP } from 'node:net';
 const origin = 'https://yaoweihu.github.io';
 const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Chicago' });
 const pageSize = 10;
+const sessionTimeout = 30 * 60 * 1000;
 const headers = {
   'Access-Control-Allow-Origin': origin,
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
@@ -32,7 +33,7 @@ async function collect(request, { DB, IP_SECRET }) {
   const ip = request.headers.get('CF-Connecting-IP');
   if (!ip || !isIP(ip) || !request.headers.get('Content-Type')?.startsWith('text/plain')
       || Number(request.headers.get('Content-Length') ?? Infinity) > 1024) return empty(400);
-  // Cached pages still submit a path alone. Count those views without inventing a visitor.
+  // Accept paths from cached scripts but never save them in the new session records.
   const body = await request.text();
   let path = body, visitor;
   if (body.startsWith('{')) {
@@ -44,20 +45,30 @@ async function collect(request, { DB, IP_SECRET }) {
     if (typeof visitor !== 'string' ||
         !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(visitor)) return empty(400);
   }
-  if (typeof path !== 'string' || !/^\/(?!\/|viewer(?:\/|$))[^?#\s]*$/.test(path)) return empty(400);
+  if (path !== undefined && (typeof path !== 'string' ||
+      !/^\/(?!\/|viewer(?:\/|$))[^?#\s]*$/.test(path))) return empty(400);
 
   const now = Date.now();
   const day = calendar.format(now);
   const { country, region, city, latitude, longitude } = request.cf || {};
+  const digest = scope => createHmac('sha256', IP_SECRET).update(scope + ':' + visitor).digest('hex');
+  const browser = visitor ? digest('session') : null;
+  const cutoff = now - sessionTimeout;
+  // These statements run together in a single D1 transaction. Preserve the initial
+  // IP and location even if the browser changes networks during this visit.
   const writes = [
     DB.prepare(`INSERT INTO daily (day, views, visitors) VALUES (?, 1, 0)
       ON CONFLICT(day) DO UPDATE SET views = views + 1`).bind(day),
-    DB.prepare(`INSERT INTO visits (day, visited_at, ip, country, city, path)
-      VALUES (?, ?, ?, ?, ?, ?)`).bind(day, now, ip, country || null, city || null, path),
+    DB.prepare(`UPDATE visit_sessions SET last_seen = MAX(last_seen, ?), views = views + 1
+      WHERE browser IS ? AND (browser IS NOT NULL OR ip = ?) AND last_seen > ?`)
+      .bind(now, browser, ip, cutoff),
+    DB.prepare(`INSERT INTO visit_sessions (day, visited_at, last_seen, browser, ip, country, city, views)
+      SELECT ?, ?, ?, ?, ?, ?, ?, 1 WHERE NOT EXISTS (
+        SELECT 1 FROM visit_sessions
+        WHERE browser IS ? AND (browser IS NOT NULL OR ip = ?) AND last_seen > ?
+      )`).bind(day, now, now, browser, ip, country || null, city || null, browser, ip, cutoff),
   ];
   if (visitor) {
-    // Preserve the existing secret binding, but never hash an IP for visitor counts.
-    const digest = scope => createHmac('sha256', IP_SECRET).update(scope + ':' + visitor).digest('hex');
     const mapId = digest('map');
     const lat = coordinate(latitude, 90);
     const lng = coordinate(longitude, 180);
@@ -120,12 +131,12 @@ async function report(request, { DB, VIEWER_TOKEN, STATS_LIMIT }, params) {
   if (!/^\d{4}-\d\d-\d\d$/.test(day) || day < start || day > today
       || !Number.isSafeInteger(before) || before <= 0) return empty(400);
 
-  const [totals, daily, visits, weekMap, dayMap, tracking, allMap] = await DB.batch([
+  const [totals, daily, visits, weekMap, dayMap, tracking, allMap, sessionCount] = await DB.batch([
     DB.prepare(`SELECT COALESCE(SUM(views), 0) AS views,
       (SELECT COUNT(*) FROM browser_visitors) AS visitors FROM daily`),
     DB.prepare(`SELECT d.day, d.views, COALESCE(b.visitors, 0) AS visitors FROM daily d
       LEFT JOIN browser_daily b ON b.day = d.day WHERE d.day >= ? ORDER BY d.day`).bind(start),
-    DB.prepare(`SELECT id, visited_at, ip, country, city, path FROM visits
+    DB.prepare(`SELECT id, visited_at, ip, country, city, views FROM visit_sessions
       WHERE day = ? AND id < ? ORDER BY id DESC LIMIT ?`).bind(day, before, pageSize + 1),
     locations(DB, start, today),
     locations(DB, day, day),
@@ -136,6 +147,7 @@ async function report(request, { DB, VIEWER_TOKEN, STATS_LIMIT }, params) {
       FROM city_totals GROUP BY country, region, city,
         CASE WHEN city = '' THEN lat END, CASE WHEN city = '' THEN lng END
       ORDER BY visitors DESC, country, city`),
+    DB.prepare('SELECT COUNT(*) AS visits FROM visit_sessions WHERE day = ?').bind(day),
   ]);
   const all = allMap.results;
   const missing = totals.results[0].visitors - all.reduce((n, place) => n + place.visitors, 0);
@@ -143,6 +155,7 @@ async function report(request, { DB, VIEWER_TOKEN, STATS_LIMIT }, params) {
   const rows = visits.results.slice(0, pageSize);
   return Response.json({
     totals: totals.results[0], daily: daily.results, today, start, day, rows, pageSize,
+    visitCount: sessionCount.results[0].visits,
     locations: { all, week: weekMap.results, day: dayMap.results },
     visitorStart: tracking.results[0].started,
     next: visits.results.length > pageSize ? rows.at(-1).id : null,
@@ -164,6 +177,7 @@ export default {
     const start = oldestDay(calendar.format(event.scheduledTime));
     await DB.batch([
       DB.prepare('DELETE FROM visits WHERE day < ?').bind(start),
+      DB.prepare('DELETE FROM visit_sessions WHERE day < ?').bind(start),
       DB.prepare('DELETE FROM browser_days WHERE day < ?').bind(start),
     ]);
   },
